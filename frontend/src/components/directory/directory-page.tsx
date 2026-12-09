@@ -42,7 +42,7 @@ export async function DirectoryPage({ searchParams }: { searchParams: RawParams 
   const info = result.ok ? pageInfo(result.total, state.page) : null;
 
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-10 sm:px-6" data-directory>
+    <div className="mx-auto w-full flex-1 space-y-8 px-4 py-10 sm:px-6" data-directory>
       <header className="relative isolate overflow-hidden rounded-panel border border-line bg-paper-2">
         <div aria-hidden className="absolute inset-y-0 right-0 -z-10 hidden w-1/2 md:block">
           <Photo name="team" sizes="50vw" priority className="size-full object-cover dark:brightness-90" />
@@ -91,7 +91,7 @@ export async function DirectoryPage({ searchParams }: { searchParams: RawParams 
                 total: result.total,
               })}
             </p>
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {result.items.map((company) => (
                 <li key={company.id}>
                   <CompanyCard company={company} listHref={listHref} />

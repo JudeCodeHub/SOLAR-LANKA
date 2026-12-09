@@ -56,7 +56,7 @@ export async function CataloguePage({
   const info = result.ok ? pageInfo(result.total, state.page) : null;
 
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-10 sm:px-6" data-catalogue-list={kind}>
+    <div className="mx-auto w-full flex-1 space-y-8 px-4 py-10 sm:px-6" data-catalogue-list={kind}>
       <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.intro} />
 
       <CatalogueFilters kind={kind} basePath={basePath} state={state} />
@@ -100,7 +100,7 @@ export async function CataloguePage({
                 noun: copy.resultsNoun,
               })}
             </p>
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {result.items.map((product) => (
                 <li key={product.id}>
                   <ProductCard product={product} listHref={listHref} />

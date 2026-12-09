@@ -32,7 +32,7 @@ const hrefFor = (company: string, page: number) => {
 /** Platform counts and the read-only audit log, for platform administrators. */
 export function ActivityView() {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <PlatformGate>{() => <Body />}</PlatformGate>
     </div>

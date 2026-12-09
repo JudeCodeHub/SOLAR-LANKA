@@ -109,7 +109,7 @@ export function ComparisonTray() {
       aria-label={text.label}
       className="sticky bottom-0 z-40 space-y-2 border-t border-line bg-surface/95 px-4 py-3 shadow-e3 backdrop-blur-md sm:px-6" data-compare-tray
     >
-      <div className="mx-auto w-full max-w-wide space-y-2">
+      <div className="mx-auto w-full space-y-2">
         {kinds.map((kind) => (
           <TrayGroup key={kind} kind={kind} ids={selection[kind]} />
         ))}

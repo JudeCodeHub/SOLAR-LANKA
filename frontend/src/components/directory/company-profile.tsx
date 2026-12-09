@@ -17,7 +17,7 @@ const text = messages.directory;
 /** A company's public profile: who it is and what the platform has and has not checked, what it does and where, its declared credentials, and a way to start a quotation request. */
 export function CompanyProfile({ company, backHref }: { company: PublicCompany; backHref: string }) {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-12 px-4 py-10 sm:px-6" data-company-profile={company.id}>
+    <div className="mx-auto w-full flex-1 space-y-12 px-4 py-10 sm:px-6" data-company-profile={company.id}>
       <header className="relative isolate overflow-hidden rounded-panel border border-line bg-paper-2">
         <div aria-hidden className="absolute inset-y-0 right-0 -z-10 hidden w-2/5 md:block">
           <Photo name="companyCover" sizes="40vw" priority className="size-full object-cover dark:brightness-90" />
@@ -107,7 +107,7 @@ export function CompanyProfile({ company, backHref }: { company: PublicCompany; 
 /** Shown when the profile cannot be loaded because the backend is unavailable. */
 export function CompanyProfileUnavailable({ backHref }: { backHref: string }) {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-10 sm:px-6">
       <BackLink href={backHref}>{text.profile.back}</BackLink>
       <SectionUnavailable />
     </div>

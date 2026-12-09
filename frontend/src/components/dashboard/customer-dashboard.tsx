@@ -58,7 +58,7 @@ export function CustomerDashboard() {
   const partial = estimates.isError || requests.isError || installations.isError || unread.isError || offers.some((query) => query.isError);
 
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-8 px-4 py-8">
       <HomeHeader eyebrow={text.eyebrow} title={text.title} intro={text.intro} />
       <Journey steps={journey} loading={journeyLoading} />
       <NextSteps actions={actions} partial={partial} />

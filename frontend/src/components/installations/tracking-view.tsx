@@ -33,7 +33,7 @@ export function TrackingView({
     if (justAccepted) heading.current?.focus();
   }, [justAccepted]);
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <BackLink href="/my/installations">{text.back}</BackLink>
       <header className="space-y-3 rounded-panel border border-line bg-surface p-6 shadow-e1" data-tracking-header>
         <p className="type-caption font-semibold tracking-widest text-orange-text uppercase">{text.eyebrow}</p>

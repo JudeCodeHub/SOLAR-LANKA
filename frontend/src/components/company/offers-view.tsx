@@ -12,7 +12,7 @@ const text = messages.company.offers;
 /** The company offers page. The company comes from the person's own memberships, never the address alone. */
 export function CompanyOffersView() {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <StaffGate basePath="/company/offers">
         {(company) => (

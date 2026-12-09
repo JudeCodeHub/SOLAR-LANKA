@@ -33,7 +33,7 @@ export function FavouritesView() {
   }, [data, lastPage, page, router]);
 
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <QueryState
         query={query}
@@ -61,7 +61,7 @@ export function FavouritesView() {
           return (
             <section aria-label={text.title} className="space-y-4">
               <p className="type-small text-ink-2">{format(text.showing, { from: info.from, to: info.to, total: result.total })}</p>
-              <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-favourites>
+              <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-favourites>
                 {result.items.map((product) => (
                   <li key={product.id}>
                     <ProductCard product={product} listHref="/my/favourites" headingLevel="h3" />

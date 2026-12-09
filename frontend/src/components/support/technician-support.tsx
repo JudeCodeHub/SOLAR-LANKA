@@ -25,11 +25,11 @@ const text = messages.support.technician;
 export function TechnicianCases() {
   const query = useAssignedCases();
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <QueryState query={query} isEmpty={(items) => items.length === 0} empty={<EmptyState title={text.none} />}>
         {(items) => (
-          <ul className="grid gap-4 sm:grid-cols-2" data-cases>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-cases>
             {dangerFirst(items).map((item) => (
               <li key={item.id}>
                 <CaseCard item={item} href={`/technician/support/${item.id}`} unsafeLabel={messages.support.company.unsafeFirst} />
