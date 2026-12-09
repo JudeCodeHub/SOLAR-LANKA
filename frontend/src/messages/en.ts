@@ -71,16 +71,14 @@ export const en = {
   },
   shell: {
     sidebar: "Main navigation",
-    collapse: "Collapse the sidebar",
-    expand: "Expand the sidebar",
+    openPanel: "Open the navigation panel",
+    closePanel: "Close the navigation panel",
     openMenu: "Open the navigation",
     menuTitle: "Navigation",
     menuDescription: "Your pages, in categories",
-    toggleCategory: "Show or hide {category}",
     openCategory: "Open the sidebar at {category}",
     notifications: "Notifications",
     unread: "Notifications, {count} unread",
-    breadcrumbs: "You are here",
     persona: { customer: "Customer", company: "Company", technician: "Technician", admin: "Administrator" },
     notAllowed: {
       title: "This area is not for your account",

@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from "react";
 
-/** The sidebar's remembered layout: whether it is collapsed to icons, and which categories the person opened or shut by hand. */
-const KEY = "solarlanka-sidebar";
+/** The sidebar's remembered layout: whether the secondary panel is open, and which category it is showing. */
+const KEY = "solarlanka-sidebar-v2";
 const CHANGED = "solarlanka-sidebar-changed";
 
 export interface SidebarState {
-  collapsed: boolean;
-  /** true opens a category, false shuts it, whatever the current page would do. */
-  overrides: Record<string, boolean>;
+  panelOpen: boolean;
+  /** The category currently shown in the secondary panel; null until a category has been opened. */
+  activeCategory: string | null;
 }
 
-const EMPTY: SidebarState = { collapsed: false, overrides: {} };
+const EMPTY: SidebarState = { panelOpen: true, activeCategory: null };
 
 function read(): string {
   try {
@@ -25,7 +25,10 @@ function parse(raw: string): SidebarState {
   if (!raw) return EMPTY;
   try {
     const value = JSON.parse(raw) as Partial<SidebarState>;
-    return { collapsed: value.collapsed === true, overrides: typeof value.overrides === "object" && value.overrides !== null ? value.overrides : {} };
+    return {
+      panelOpen: value.panelOpen !== false,
+      activeCategory: typeof value.activeCategory === "string" ? value.activeCategory : null,
+    };
   } catch {
     return EMPTY;
   }
@@ -50,7 +53,7 @@ export function saveSidebarState(next: SidebarState): void {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-/** The remembered layout; the default (open, nothing overridden) on the server and while storage is empty. */
+/** The remembered layout; the default (panel open, nothing chosen yet) on the server and while storage is empty. */
 export function useSidebarState(): SidebarState {
   const raw = useSyncExternalStore(subscribe, read, () => "");
   return parse(raw);

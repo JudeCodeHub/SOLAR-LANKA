@@ -220,8 +220,6 @@ export function sidebarFor(user: ShellUser | null, signedIn: boolean, categories
 export interface CurrentPlace {
   category: SidebarCategory;
   item: SidebarItem;
-  /** The names from the category down to the page, for the page title and the breadcrumbs. */
-  trail: readonly string[];
 }
 
 /** Which sidebar category and link an address belongs to: the link with the longest matching address wins, so a deeper link is preferred over the page above it; null for an address that is in none (such as the landing page). */
@@ -231,7 +229,7 @@ export function locate(pathname: string, categories: readonly SidebarCategory[])
   for (const category of categories) {
     for (const entry of category.items) {
       if (isActive(entry.href, pathname) && entry.href.length > length) {
-        best = { category, item: entry, trail: [category.label, entry.label] };
+        best = { category, item: entry };
         length = entry.href.length;
       }
     }
