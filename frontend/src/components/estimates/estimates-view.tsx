@@ -33,7 +33,7 @@ export function EstimatesView() {
   }, [data, lastPage, page, router]);
 
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <QueryState
         query={query}
@@ -56,7 +56,7 @@ export function EstimatesView() {
           return (
             <section aria-label={text.title} className="space-y-4">
               <p className="type-small text-ink-2">{format(text.showing, { from: info.from, to: info.to, total: result.total })}</p>
-              <ul className="grid gap-4 sm:grid-cols-2">
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {result.items.map((item) => (
                   <li key={item.id}>
                     <article data-estimate-card className="relative flex h-full flex-col gap-3 rounded-card border border-line bg-surface p-5 shadow-e1 transition-shadow hover:shadow-e2 motion-reduce:transition-none">

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /** The shape of a page while it loads: a header block, then cards, table rows or a form column. */
 export function PageSkeleton({ variant = "cards", label = messages.states.loading, className }: { variant?: "cards" | "table" | "form"; label?: string; className?: string }) {
   return (
-    <div role="status" aria-busy="true" data-page-skeleton={variant} className={cn("mx-auto w-full max-w-wide space-y-10 px-4 py-12 sm:px-6", className)}>
+    <div role="status" aria-busy="true" data-page-skeleton={variant} className={cn("mx-auto w-full space-y-10 px-4 py-12 sm:px-6", className)}>
       <span className="sr-only">{label}</span>
       <div aria-hidden className="space-y-4">
         <div className="flex items-center gap-3">

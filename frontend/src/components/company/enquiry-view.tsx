@@ -42,7 +42,7 @@ type Enquiry = components["schemas"]["CompanyDeliveryDetail"];
 /** One enquiry: what the customer wrote, the progress the customer can see, and internal notes they cannot. */
 export function EnquiryView({ id }: { id: string }) {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <StaffGate basePath={`/company/inbox/${id}`}>
         {(company) => (
           <>

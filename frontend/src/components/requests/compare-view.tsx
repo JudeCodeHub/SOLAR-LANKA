@@ -31,7 +31,7 @@ export function CompareView({ requestId }: { requestId: string }) {
   const comparison = useComparison(requestId);
   const offers = useRequestOffers(requestId);
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <BackLink href={`/my/requests/${requestId}`}>{text.back}</BackLink>
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <QueryState query={comparison}>

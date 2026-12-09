@@ -12,7 +12,7 @@ const text = messages.support.public;
 export function PublicSupport() {
   const steps = [text.step1, text.step2, text.step3];
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-8 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <section aria-labelledby="safe-title" className="flex flex-col gap-3 rounded-card border-2 border-danger bg-danger-tint p-6" data-safety-first>

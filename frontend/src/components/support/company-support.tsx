@@ -29,7 +29,7 @@ const moves: Record<string, string> = messages.support.moves;
 /** The company's support requests, dangerous ones first. */
 export function CompanySupport() {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <StaffGate basePath="/company/support">{(company) => <List companyId={company.company_id} />}</StaffGate>
     </div>
@@ -56,7 +56,7 @@ function List({ companyId }: { companyId: string }) {
 /** One case for the company: assign a technician, post updates, and move it through its statuses. */
 export function CompanyCase({ id }: { id: string }) {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <StaffGate basePath={`/company/support/${id}`}>{(company) => <Case companyId={company.company_id} id={id} />}</StaffGate>
     </div>
   );

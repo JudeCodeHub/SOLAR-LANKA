@@ -38,7 +38,7 @@ type Request = components["schemas"]["CustomerRequestDetail"];
 export function RequestView({ id }: { id: string }) {
   const query = useRequest(id);
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-8 px-4 py-8">
       <BackLink href="/my/requests">{text.back}</BackLink>
       <QueryState query={query}>
         {(request) => <Detail request={request} refreshing={query.isRefetching} onRefresh={() => void query.refetch()} refetch={query.refetch} />}

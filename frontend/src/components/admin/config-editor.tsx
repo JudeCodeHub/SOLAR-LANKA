@@ -25,7 +25,7 @@ const text = messages.adminEstimator;
 /** Edit a draft estimator version, or start one from the newest; publish or archive with confirmation. */
 export function ConfigEditor({ id }: { id: string | null }) {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <BackLink href="/admin/estimator">{text.back}</BackLink>
       <PlatformGate>{() => (id === null ? <NewDraft /> : <Existing id={id} />)}</PlatformGate>
     </div>

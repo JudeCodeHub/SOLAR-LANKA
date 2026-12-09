@@ -19,7 +19,7 @@ const text = messages.company.inbox;
 /** The company's enquiries; the company comes from the person's own memberships. */
 export function InboxView() {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <StaffGate basePath="/company/inbox">{(company) => <Inbox companyId={company.company_id} name={company.company_name} />}</StaffGate>
     </div>

@@ -49,7 +49,7 @@ type Perform = (fn: () => Promise<unknown>, success: string | ((result: never) =
 /** The quotation page: the draft editor, the frozen sent revision, the actions between them, and the history. */
 export function QuotationDraftView({ id }: { id: string }) {
   return (
-    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full flex-1 space-y-6 px-4 py-8">
       <StaffGate basePath={`/company/inbox/${id}/quotation`}>
         {(company) => (
           <>

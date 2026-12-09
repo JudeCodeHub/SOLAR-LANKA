@@ -124,7 +124,7 @@ export function CustomerSupport() {
       ) : null}
       <QueryState query={cases} isEmpty={(items) => items.length === 0} empty={<p className="type-body rounded-card border border-line bg-surface p-4 text-ink-2" data-none>{text.none}</p>}>
         {(items) => (
-          <ul className="grid gap-4 sm:grid-cols-2" data-cases>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-cases>
             {items.map((item) => (
               <li key={item.id}>
                 <CaseCard item={item} />
