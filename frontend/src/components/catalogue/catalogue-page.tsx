@@ -56,7 +56,7 @@ export async function CataloguePage({
   const info = result.ok ? pageInfo(result.total, state.page) : null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-10 sm:px-6" data-catalogue-list={kind}>
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-10 sm:px-6" data-catalogue-list={kind}>
       <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.intro} />
 
       <CatalogueFilters kind={kind} basePath={basePath} state={state} />

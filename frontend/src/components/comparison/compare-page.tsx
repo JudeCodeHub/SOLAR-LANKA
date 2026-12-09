@@ -60,7 +60,7 @@ export async function ComparePage({
     </header>
   );
   const frame = (children: React.ReactNode) => (
-    <div className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-10 sm:px-6" data-compare-page>
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-10 sm:px-6" data-compare-page>
       {header}
       {children}
     </div>

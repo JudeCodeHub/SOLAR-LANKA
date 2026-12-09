@@ -39,7 +39,7 @@ export async function ProductDetailPage({
   );
   if (result.status === "error") {
     return (
-      <div className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-10 sm:px-6">
+      <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-10 sm:px-6">
         {back}
         <SectionUnavailable />
       </div>
@@ -49,7 +49,7 @@ export async function ProductDetailPage({
   const name = productName(product);
   const images = productImages(product);
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 space-y-14 px-4 py-10 sm:px-6" data-product-detail={product.kind}>
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-14 px-4 py-10 sm:px-6" data-product-detail={product.kind}>
       <header className="grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
         <div className="space-y-5">
           {back}

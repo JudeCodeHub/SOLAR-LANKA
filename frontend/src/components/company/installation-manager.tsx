@@ -38,7 +38,7 @@ const statuses = messages.tracking.statuses;
 /** One installation for the company: its steps, and the forms that move them forward. */
 export function InstallationManager({ id }: { id: string }) {
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.detailEyebrow} title={text.detailTitle} />
       <Alert variant="info" role="note" data-customer-sees>
         <Eye aria-hidden />

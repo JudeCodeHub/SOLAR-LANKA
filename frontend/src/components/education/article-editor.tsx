@@ -32,7 +32,7 @@ const toForm = (a: AdminArticle): ArticleForm => ({
 /** Write or change one article, review it, and move it between draft, published and archived. */
 export function ArticleEditor({ id }: { id: string | null }) {
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <BackLink href="/admin/education">{text.back}</BackLink>
       <PlatformGate>{(selfId) => (id === null ? <ArticleFormView id={null} article={null} selfId={selfId} /> : <Loader id={id} selfId={selfId} />)}</PlatformGate>
     </div>

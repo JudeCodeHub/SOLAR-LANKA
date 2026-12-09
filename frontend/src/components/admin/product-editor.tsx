@@ -22,7 +22,7 @@ const text = messages.adminCatalogue;
 /** Edit one product's name and specifications, or archive it, with the platform administrator's permission. */
 export function ProductEditor({ id }: { id: string }) {
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <BackLink href="/admin/catalogue">{text.back}</BackLink>
       <PlatformGate>{() => <Loader id={id} />}</PlatformGate>
     </div>

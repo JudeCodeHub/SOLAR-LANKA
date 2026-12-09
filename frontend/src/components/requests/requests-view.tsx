@@ -32,7 +32,7 @@ export function RequestsView() {
   }, [data, lastPage, page, router]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <PageHeader
         eyebrow={text.eyebrow}
         title={text.title}
