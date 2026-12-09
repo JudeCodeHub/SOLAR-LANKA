@@ -25,7 +25,7 @@ const text = messages.support.technician;
 export function TechnicianCases() {
   const query = useAssignedCases();
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <QueryState query={query} isEmpty={(items) => items.length === 0} empty={<EmptyState title={text.none} />}>
         {(items) => (

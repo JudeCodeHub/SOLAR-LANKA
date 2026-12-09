@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: messages.titles.estimator };
 
 export default function EstimatorPage() {
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-10 sm:px-6" data-estimator-page>
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-10 sm:px-6" data-estimator-page>
       <header className="relative isolate overflow-hidden rounded-panel border border-line bg-paper-2">
         <div aria-hidden className="absolute inset-y-0 right-0 -z-10 hidden w-1/2 md:block">
           <Photo name="roofPlan" sizes="50vw" priority className="size-full object-cover dark:brightness-90" />

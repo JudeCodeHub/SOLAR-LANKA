@@ -21,7 +21,7 @@ const profileStatuses = messages.company.profile.status as unknown as Record<str
 /** The company's home: what needs attention across its profile, enquiries, offers and installations. */
 export function CompanyDashboard() {
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-8 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <StaffGate basePath="/company">{(company) => <Dashboard companyId={company.company_id} name={company.company_name} />}</StaffGate>
     </div>

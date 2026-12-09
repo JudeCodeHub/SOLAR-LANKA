@@ -3,7 +3,6 @@
 import { ChevronsRight } from "lucide-react";
 import Link from "next/link";
 
-import { LogoMark } from "@/components/brand/logo";
 import { CATEGORY_ICONS } from "@/components/shell/nav-icons";
 import { type SidebarCategory, isActive, locate } from "@/lib/navigation";
 import { saveSidebarState, useSidebarState } from "@/lib/shell-state";
@@ -33,9 +32,6 @@ export function SidebarRail({ categories, pathname }: { categories: readonly Sid
         </div>
       ) : null}
       <nav aria-label={text.sidebar} className="flex flex-1 flex-col items-center gap-1 overflow-y-auto py-3">
-        <Link href="/dashboard" aria-label={messages.app.name} className="mb-2 grid size-9 place-items-center rounded-lg text-ink transition-colors hover:bg-paper-2">
-          <LogoMark size={24} />
-        </Link>
         {categories.map((category) => {
           const CategoryIcon = CATEGORY_ICONS[category.id];
           const single = category.items.length === 1 ? category.items[0] : undefined;

@@ -19,7 +19,7 @@ const day = (iso: string) => formatLongDate(iso) ?? iso;
 export function ArticleView({ slug }: { slug: string }) {
   const query = useArticle(slug);
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <BackLink href="/learn" data-print-hide>{text.back}</BackLink>
       <QueryState query={query} isEmpty={() => false}>
         {(article) => (

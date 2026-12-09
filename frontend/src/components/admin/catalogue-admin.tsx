@@ -31,7 +31,7 @@ const hrefFor = (kind: Kind, search: string, page: number) => {
 /** The catalogue as the platform edits it: pick a product to change its specifications. */
 export function CatalogueAdmin() {
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-wide flex-1 space-y-6 px-4 py-8">
       <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.intro} />
       <PlatformGate>{() => <List />}</PlatformGate>
     </div>
