@@ -1,1 +1,0 @@
-"""Solar Lanka backend application."""

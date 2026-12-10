@@ -88,9 +88,12 @@ temp/
 /uploads/
 /backend/uploads/
 /backend/storage/
+/backend-old/uploads/
+/backend-old/storage/
 /storage/
 /data/
 /backend/data/
+/backend-old/data/
 /backups/
 /pgdata/
 /postgres-data/
