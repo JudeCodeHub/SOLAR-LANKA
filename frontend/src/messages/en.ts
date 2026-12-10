@@ -76,7 +76,6 @@ export const en = {
     openMenu: "Open the navigation",
     menuTitle: "Navigation",
     menuDescription: "Your pages, in categories",
-    openCategory: "Open the sidebar at {category}",
     notifications: "Notifications",
     unread: "Notifications, {count} unread",
     persona: { customer: "Customer", company: "Company", technician: "Technician", admin: "Administrator" },
