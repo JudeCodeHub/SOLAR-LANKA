@@ -1,11 +1,6 @@
-# Local planning documents (keep future README and docs versioned)
-/Solar_Lanka_Project_Scope.md
-/Solar_Lanka_Tech_Stack.md
-/IMPLEMENTATION_PLAN.md
-/checklist.md
+# Local planning documents not yet moved into docs/ (keep future README and docs versioned)
 /ui_checklist.md
 /ui_photo_prompts.md
-/rework.md
 
 # Local agent skills and workspace configuration
 /agent-skills/
