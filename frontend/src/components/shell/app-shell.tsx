@@ -83,11 +83,10 @@ export function AppShell({ categories, persona, children }: { categories: readon
   const place = locate(pathname, categories);
   const listed = categories.filter((category) => !category.hidden);
 
-  // Keep the secondary panel showing the section you are in as you navigate, unless you closed it by hand.
+  // The one place that keeps the rail and panel's highlighted category in step with the actual route: a direct navigation always retakes the highlight from whatever category was last opened by hand, for every category (not just multi-item ones), or the two drift apart and two icons stay lit at once.
   useEffect(() => {
-    const here = place?.category;
-    if (here && here.items.length > 1 && here.id !== state.activeCategory) {
-      saveSidebarState({ ...state, activeCategory: here.id });
+    if (place && place.category.id !== state.activeCategory) {
+      saveSidebarState({ panelOpen: state.panelOpen, activeCategory: place.category.id });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only pathname should retrigger this sync
   }, [pathname]);
