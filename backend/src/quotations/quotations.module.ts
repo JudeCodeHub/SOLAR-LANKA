@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+
+import { AuthModule } from '../auth/auth.module.js';
+import { CompaniesModule } from '../companies/companies.module.js';
+import { PermissionsModule } from '../permissions/permissions.module.js';
+import { CompanyInboxController } from './company-inbox.controller.js';
+import { CompanyInboxService } from './company-inbox.service.js';
+import { CompanyQuotationsController } from './company-quotations.controller.js';
+import { CompanyQuotationsService } from './company-quotations.service.js';
+import { CustomerQuotationsController } from './customer-quotations.controller.js';
+import { CustomerQuotationsService } from './customer-quotations.service.js';
+
+@Module({
+  imports: [AuthModule, CompaniesModule, PermissionsModule],
+  controllers: [
+    CompanyInboxController,
+    CompanyQuotationsController,
+    CustomerQuotationsController,
+  ],
+  providers: [
+    CompanyInboxService,
+    CompanyQuotationsService,
+    CustomerQuotationsService,
+  ],
+})
+export class QuotationsModule {}
