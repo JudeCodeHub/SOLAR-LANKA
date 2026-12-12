@@ -21,35 +21,6 @@ function Icon({ title, children, ...props }: IconProps) {
   );
 }
 
-export function InboxIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon title="Scattered leads" {...props}>
-      <path d="M3 8.5 7 3h10l4 5.5" />
-      <path d="M3 8.5v9A2.5 2.5 0 0 0 5.5 20h13a2.5 2.5 0 0 0 2.5-2.5v-9" />
-      <path d="M3 8.5h5l1.5 3h5L16 8.5h5" />
-    </Icon>
-  );
-}
-
-export function ClockIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon title="Slow manual quoting" {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </Icon>
-  );
-}
-
-export function EyeOffIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon title="No job visibility" {...props}>
-      <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M4 20 20 4" />
-    </Icon>
-  );
-}
-
 export function StorefrontIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon title="Public company profile" {...props}>
