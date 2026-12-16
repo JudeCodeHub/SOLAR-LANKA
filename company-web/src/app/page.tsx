@@ -1,10 +1,9 @@
 import { CtaBanner } from "@/components/landing/CtaBanner";
-import { FeatureAlternating } from "@/components/landing/FeatureAlternating";
+import { FeatureCarousel } from "@/components/landing/FeatureCarousel";
 import { Footer } from "@/components/landing/Footer";
 import { Header } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
-import { TrustStrip } from "@/components/landing/TrustStrip";
 
 export default function Home() {
   return (
@@ -12,9 +11,8 @@ export default function Home() {
       <Header />
       <main className="flex-1">
         <Hero />
-        <FeatureAlternating />
+        <FeatureCarousel />
         <HowItWorks />
-        <TrustStrip />
         <CtaBanner />
       </main>
       <Footer />

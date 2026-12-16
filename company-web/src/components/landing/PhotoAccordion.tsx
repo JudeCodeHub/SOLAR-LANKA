@@ -12,14 +12,14 @@ const PANELS: Panel[] = [
     caption: "Get a public profile and product listings customers can find.",
   },
   {
-    id: "8853536",
-    label: "Reply",
+    id: "6931199",
+    label: "Connect",
     caption: "Every enquiry lands in one inbox — reply before anyone else.",
   },
   {
-    id: "9875416",
-    label: "Quote",
-    caption: "Draft, send, and revise quotations without digging through chats.",
+    id: "6823618",
+    label: "Book",
+    caption: "Confirm site visits and schedule jobs without digging through chats.",
   },
   {
     id: "2800845",
