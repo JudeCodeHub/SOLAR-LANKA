@@ -5,12 +5,10 @@ import {
   CENTRE,
   DETAILED,
   DETAIL_MIN_SIZE,
-  LOCKUP,
   MARK_SIZE,
   RAYS,
   SMALL,
   TICKS,
-  WORDMARK_PATH,
 } from "@/lib/brand/logo";
 
 /** The dial-and-sun mark; ticks and rays appear only from 32 px up, so it stays clear at 16 px. */
@@ -73,7 +71,7 @@ export function LogoMark({
   );
 }
 
-/** The mark beside the wordmark; the wordmark takes the surrounding text colour, so it works on any background. */
+/** The mark beside the "Solar Lanka" wordmark, set in Figtree; the label takes the surrounding text colour, so it works on any background. */
 export function Logo({
   height = 32,
   className,
@@ -81,54 +79,19 @@ export function Logo({
   height?: number;
   className?: string;
 }) {
-  const width = (height * LOCKUP.width) / LOCKUP.height;
   return (
-    <svg
-      viewBox={`0 0 ${LOCKUP.width} ${LOCKUP.height}`}
-      width={width}
-      height={height}
-      className={className}
-      role="img"
-      aria-label="Solar Lanka"
-    >
-      <g aria-hidden>
-        <path
-          d={ARC_PATH}
-          fill="none"
-          stroke={BRAND_ORANGE}
-          strokeWidth={DETAILED.arcStroke}
-          strokeLinecap="round"
-        />
-        {TICKS.map((tick) => (
-          <line
-            key={`${tick.x1}-${tick.y1}`}
-            {...tick}
-            stroke={BRAND_TICK}
-            strokeWidth={DETAILED.tickStroke}
-            strokeLinecap="round"
-          />
-        ))}
-        {RAYS.map((ray) => (
-          <line
-            key={`${ray.x1}-${ray.y1}`}
-            {...ray}
-            stroke={BRAND_ORANGE}
-            strokeWidth={DETAILED.rayStroke}
-            strokeLinecap="round"
-          />
-        ))}
-        <circle
-          cx={CENTRE}
-          cy={CENTRE}
-          r={DETAILED.sunRadius}
-          fill={BRAND_ORANGE}
-        />
-      </g>
-      <path
-        transform={`translate(${LOCKUP.x} ${LOCKUP.baseline})`}
-        d={WORDMARK_PATH}
-        fill="currentColor"
-      />
-    </svg>
+    <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
+      <LogoMark size={height} />
+      <span
+        className="font-bold tracking-tight"
+        style={{
+          fontFamily: "var(--font-figtree)",
+          fontSize: height * 0.56,
+          lineHeight: 1,
+        }}
+      >
+        Solar Lanka
+      </span>
+    </span>
   );
 }

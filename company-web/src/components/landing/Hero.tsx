@@ -5,7 +5,7 @@ import { PhotoAccordion } from "./PhotoAccordion";
 export function Hero() {
   return (
     <section data-hero className="relative overflow-hidden bg-white">
-      <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 pt-45 pb-16 sm:px-6 md:flex-row md:items-center md:pb-24 lg:px-8">
+      <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 pt-45 pb-16 sm:px-6 md:flex-row md:items-center md:gap-6 md:pb-24 lg:px-8 lg:-translate-x-6">
         <div className="text-center md:w-5/12 md:text-left">
          
           <h1 className="mb-6 text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl">
@@ -14,7 +14,7 @@ export function Hero() {
             Win the job.
           </h1>
           <p className="mx-auto mb-8 max-w-xl text-lg text-gray-600 md:mx-0">
-            Enquiries, quotes, and installations — all from one dashboard
+            Enquiries, quotes, and installations  all from one dashboard
             built for Sri Lanka&apos;s solar companies.
           </p>
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row md:justify-start">
