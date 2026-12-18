@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
 import { Figtree, Rethink_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -21,21 +20,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <ClerkProvider
-      appearance={{
-        variables: { colorPrimary: "#ff6a1a" },
-        elements: {
-          card: "shadow-none border border-amber-200 rounded-2xl",
-          rootBox: "mx-auto",
-        },
-      }}
+    <html
+      lang="en"
+      className={`${rethinkSans.variable} ${figtree.variable} h-full antialiased`}
     >
-      <html
-        lang="en"
-        className={`${rethinkSans.variable} ${figtree.variable} h-full antialiased`}
-      >
-        <body className="min-h-full flex flex-col">{children}</body>
-      </html>
-    </ClerkProvider>
+      <body className="min-h-full flex flex-col">{children}</body>
+    </html>
   );
 }

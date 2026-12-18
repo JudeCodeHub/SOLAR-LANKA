@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -16,19 +16,20 @@ import {
   companyReviews,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
-import type { CompanyProfileUpdate } from './companies.schemas.js';
+import { emailOnce } from '../mail/email-delivery.js';
+import type { Mailer } from '../mail/email-delivery.js';
+import { MAILER } from '../workflows/workflows.tokens.js';
+import type { CompanyCreate, CompanyProfileUpdate } from './companies.schemas.js';
 
 @Injectable()
 export class CompaniesService {
   constructor(
     @InjectDrizzle() private readonly db: NodePgDatabase<typeof schema>,
+    @Inject(MAILER) private readonly mailer: Mailer,
   ) {}
 
   /** Start a private draft company and become its administrator; one per account. */
-  async createCompany(
-    userId: string,
-    body: { name: string; serviceDistricts: string[]; services: string[] },
-  ) {
+  async createCompany(userId: string, body: CompanyCreate) {
     return this.db.transaction(async (tx) => {
       const [{ value: already }] = await tx
         .select({ value: count() })
@@ -46,6 +47,12 @@ export class CompaniesService {
         publicationStatus: 'draft',
         serviceDistricts: body.serviceDistricts,
         services: body.services,
+        declaredCredentials: body.declaredCredentials,
+        description: body.description,
+        contactEmail: body.contactEmail,
+        contactPhone: body.contactPhone,
+        website: body.website,
+        officeAddress: body.officeAddress,
       });
       await tx.insert(companyMemberships).values({
         id: randomUUID(),
@@ -74,7 +81,12 @@ export class CompaniesService {
       .from(companies)
       .where(eq(companies.id, companyId));
     if (!company) throw new NotFoundException();
-    return company;
+    const logos = await publicMediaFor(this.db, {
+      parentKind: 'company',
+      parentIds: [company.id],
+      categories: ['company_logo'],
+    });
+    return { ...company, logo: logos.get(company.id)?.[0] ?? null };
   }
 
   async editCompanyProfile(
@@ -187,6 +199,37 @@ export class CompaniesService {
             ? AuditAction.COMPANY_APPROVED
             : AuditAction.COMPANY_REJECTED,
       });
+
+      const admins = await tx
+        .select({ userId: companyMemberships.userId })
+        .from(companyMemberships)
+        .where(
+          and(
+            eq(companyMemberships.companyId, companyId),
+            eq(companyMemberships.role, 'company_admin'),
+            eq(companyMemberships.status, 'active'),
+          ),
+        );
+      const { subject, body } =
+        outcome === 'approved'
+          ? {
+              subject: 'Your company is now live on Solar Lanka',
+              body: `${company.name} has been approved and is now visible to customers on Solar Lanka.`,
+            }
+          : {
+              subject: 'Your company submission needs changes',
+              body: `${company.name} was reviewed and returned for changes. Sign in to update your details and resubmit.`,
+            };
+      for (const admin of admins) {
+        await emailOnce(tx, this.mailer, {
+          recipientId: admin.userId,
+          dedupeKey: `company.${outcome}:${reviewId}`,
+          kind: `company.${outcome}`,
+          subject,
+          body,
+        });
+      }
+
       const [entry] = await tx
         .select()
         .from(companyReviews)

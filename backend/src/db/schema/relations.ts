@@ -3,6 +3,9 @@ import {
   companies,
   companyMemberships,
   appUsers,
+  user,
+  session,
+  account,
   auditEvents,
   products,
   panels,
@@ -634,5 +637,24 @@ export const favouritesRelations = relations(favourites, ({ one }) => ({
   appUser: one(appUsers, {
     fields: [favourites.userId],
     references: [appUsers.id],
+  }),
+}));
+
+export const userRelations = relations(user, ({ many }) => ({
+  sessions: many(session),
+  accounts: many(account),
+}));
+
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, {
+    fields: [session.userId],
+    references: [user.id],
+  }),
+}));
+
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, {
+    fields: [account.userId],
+    references: [user.id],
   }),
 }));

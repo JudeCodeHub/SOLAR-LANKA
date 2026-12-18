@@ -53,6 +53,18 @@ The original backend models a **curated catalogue**: admin owns canonical produc
 - **Promotions:** also no admin review — a promotion is a commercial claim like a price, not a verifiable technical fact, so it goes live instantly, shown only on the company's own profile page (not a home-screen feed, to keep scope small).
 - **New backend work required** (parked, not yet scoped in detail): companies need their own product-listing data model and endpoints; this is the one real piece of new backend work this whole rebuild needs. Everything else is pure frontend.
 
+## Why `company-web` (the product problem it solves)
+
+Decided while writing the landing page copy, not just the "which app do we build first" architecture reasoning above — this is the actual business problem `company-web` exists to fix for a solar installation company in Sri Lanka today:
+
+- Customer enquiries, quotes, and installation tracking are scattered across **spreadsheets and group chats** (WhatsApp, etc.) — no single place to see "what's the state of this lead right now."
+- Whoever replies to a customer enquiry first tends to win the job — so a slow, scattered process directly costs companies sales, not just efficiency. ("Stop losing jobs to whoever replies first" / "Reply first. Win the job." is the landing page's core pitch for exactly this reason.)
+- `company-web` replaces that scattered process with one dashboard: a public profile customers can find, a single enquiry inbox, quoting in the same place as the enquiry, and a shared timeline from site visit through installation — so nothing falls through the cracks between a spreadsheet and a chat thread.
+
+This is the "why" behind every section of the landing page built so far (Hero, the List → Connect → Book → Install feature carousel, the 3-step "apply → get approved → go live" onboarding, the districts/inbox/always-live stats banner).
+
+**Customers do not get an account or interact inside `company-web`.** They only ever see a company's public profile/products as a visitor. A customer's own experience (browsing, requesting quotes, tracking an installation, favourites) belongs entirely to `customer-mobile` — a separate, parked-for-later Flutter app, not something folded into this one.
+
 ## `company-web` — full page plan
 
 ### Part A — Public (signed out)
@@ -81,6 +93,8 @@ Notifications/account settings: built separately inside each of the 4 apps (no s
 ## `admin-web` — not yet planned in detail
 
 Known from the backend today: approve/reject companies, manage canonical catalogue (until/unless fully superseded by the open-marketplace change above), manage estimator config, audit log, aggregate activity counts. Full page-by-page plan: **TODO, next planning session**.
+
+**Decision (2026-12-18):** real SMTP/mail delivery settings (`SOLAR_MAIL_BACKEND=smtp` + credentials) are deferred until `admin-web`'s super-admin dashboard is built, since that's where approve/reject actually gets triggered by a human. Until then, dev uses the `LocalEmailDirectory` sink (no real delivery). The approve/reject review flow is already wired backend-side (`CompaniesService.reviewCompany` emails the company admin via `Mailer`/`emailOnce`, deduped per review) and the vendor dashboard already polls every 15s while `pending` so an approval/rejection shows up live if the tab stays open — this combination (email + polling refresh) is the agreed notification approach for company review outcomes, not a dedicated push/websocket mechanism.
 
 ## `technician-mobile` — parked
 
