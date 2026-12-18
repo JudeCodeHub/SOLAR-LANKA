@@ -26,3 +26,205 @@ html:has([data-hero]) {
 html:has([data-hero])::-webkit-scrollbar {
   display: none;
 }
+
+[data-no-scrollbar] {
+  scrollbar-width: none;
+}
+[data-no-scrollbar]::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ribbon-rotate-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ribbon-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-ribbon-rotate-slow {
+  animation: ribbon-rotate-slow 40s linear infinite;
+}
+
+.animate-ribbon-pulse {
+  animation: ribbon-pulse 6s ease-in-out infinite;
+}
+
+/* Dashboard background: three blurred drifting blobs, ported from the Corbel reference's .cb-mesh, recoloured to the brand palette. */
+.dashboard-mesh i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.9;
+}
+.dashboard-mesh i:nth-child(1) {
+  width: 62vmax;
+  height: 62vmax;
+  left: -18vmax;
+  top: -24vmax;
+  background: radial-gradient(closest-side, rgba(255, 170, 110, 0.4), transparent);
+  animation: dashboard-mesh-drift-a 26s ease-in-out infinite alternate;
+}
+.dashboard-mesh i:nth-child(2) {
+  width: 70vmax;
+  height: 70vmax;
+  right: -24vmax;
+  bottom: -30vmax;
+  background: radial-gradient(closest-side, rgba(255, 106, 26, 0.16), transparent);
+  animation: dashboard-mesh-drift-b 32s ease-in-out infinite alternate;
+}
+.dashboard-mesh i:nth-child(3) {
+  width: 46vmax;
+  height: 46vmax;
+  right: 8vmax;
+  top: -16vmax;
+  background: radial-gradient(closest-side, rgba(255, 221, 170, 0.5), transparent);
+  animation: dashboard-mesh-drift-c 22s ease-in-out infinite alternate;
+}
+@keyframes dashboard-mesh-drift-a {
+  to {
+    transform: translate3d(8vmax, 6vmax, 0) scale(1.08);
+  }
+}
+@keyframes dashboard-mesh-drift-b {
+  to {
+    transform: translate3d(-7vmax, -5vmax, 0) scale(1.1);
+  }
+}
+@keyframes dashboard-mesh-drift-c {
+  to {
+    transform: translate3d(-6vmax, 7vmax, 0) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-mesh i {
+    animation: none;
+  }
+}
+
+/* Auth illustration: the house/bulb lines draw themselves one after another, then the panels or rays fade in one by one, and the sun rises; each piece starts at its own --delay and holds its finished state. */
+@keyframes auth-line-draw {
+  from {
+    stroke-dashoffset: 1px;
+  }
+  to {
+    stroke-dashoffset: 0px;
+  }
+}
+@keyframes auth-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes auth-sun-rise {
+  from {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes auth-glow-on {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.auth-line-draw {
+  stroke-dasharray: 1px;
+  stroke-dashoffset: 1px;
+  animation-name: auth-line-draw;
+  animation-duration: 1.1s;
+  animation-timing-function: ease-in-out;
+  animation-delay: var(--delay, 0s);
+  animation-fill-mode: forwards;
+}
+.auth-panel-in {
+  opacity: 0;
+  animation-name: auth-panel-in;
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-delay: var(--delay, 0s);
+  animation-fill-mode: forwards;
+}
+.auth-sun-rise {
+  opacity: 0;
+  animation-name: auth-sun-rise;
+  animation-duration: 1.8s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-delay: 0.3s;
+  animation-fill-mode: forwards;
+}
+.auth-bulb-glow {
+  opacity: 0;
+  transform-origin: 240px 130px;
+  animation-name: auth-glow-on;
+  animation-duration: 1.6s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-delay: 1.8s;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-line-draw,
+  .auth-panel-in,
+  .auth-sun-rise,
+  .auth-bulb-glow {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+/*
+  From Uiverse.io by CristianMontoya98 - https://uiverse.io/CristianMontoya98/nasty-fish-9
+  MIT License, Copyright (c) CristianMontoya98 (Cristian Montoya)
+  Adapted: orange/white swap instead of black/white, larger radius instead of pill.
+*/
+.check-status-btn {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  color: white;
+  background: var(--brand-orange);
+  transition: color 0.5s;
+}
+.check-status-btn::after {
+  content: "";
+  background: white;
+  position: absolute;
+  z-index: -1;
+  left: -20%;
+  right: -20%;
+  top: 0;
+  bottom: 0;
+  transform: skewX(-45deg) scale(0, 1);
+  transition: transform 0.5s;
+}
+.check-status-btn:hover {
+  color: var(--brand-orange);
+}
+.check-status-btn:hover::after {
+  transform: skewX(-45deg) scale(1, 1);
+}

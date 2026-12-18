@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { createClerkClient } from '@clerk/backend';
 import { eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import { appUsers, emailDeliveries } from '../db/schema/index.js';
+import { appUsers, emailDeliveries, user } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { createMailSender } from './mail.js';
 import type { Mail, MailConfig, MailSender } from './mail.js';
@@ -13,31 +12,27 @@ import { preferencesFor } from '../notifications/notification-preferences.js';
 type Tx = NodePgDatabase<typeof schema>;
 
 export interface EmailDirectory {
-  addressFor(clerkSubject: string): Promise<string | null>;
+  addressFor(userId: string): Promise<string | null>;
 }
 
 /** Development and tests: a reserved, never-routable address derived from the subject. */
 export class LocalEmailDirectory implements EmailDirectory {
-  async addressFor(clerkSubject: string): Promise<string | null> {
-    return `${clerkSubject}@example.test`;
+  async addressFor(userId: string): Promise<string | null> {
+    return `${userId}@example.test`;
   }
 }
 
-/** Production: the primary email address Clerk holds; this app never stores addresses. */
-export class ClerkEmailDirectory implements EmailDirectory {
-  private readonly client: ReturnType<typeof createClerkClient>;
+/** Production: the email address Better Auth holds on its own `user` table. */
+export class BetterAuthEmailDirectory implements EmailDirectory {
+  constructor(private readonly db: Tx) {}
 
-  constructor(secretKey: string) {
-    this.client = createClerkClient({ secretKey });
-  }
-
-  async addressFor(clerkSubject: string): Promise<string | null> {
-    const user = await this.client.users.getUser(clerkSubject);
-    for (const address of user.emailAddresses) {
-      if (address.id === user.primaryEmailAddressId)
-        return address.emailAddress;
-    }
-    return null;
+  async addressFor(userId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    return row?.email ?? null;
   }
 }
 
@@ -46,19 +41,15 @@ export interface Mailer {
   directory: EmailDirectory;
 }
 
-export function createMailer(
-  config: MailConfig & { clerkSecretKey?: string },
-): Mailer {
+export function createMailer(config: MailConfig & { db?: Tx }): Mailer {
   const sender = createMailSender(config);
   if (config.mailBackend === 'smtp') {
-    if (!config.clerkSecretKey) {
-      throw new Error(
-        'SOLAR_CLERK_SECRET_KEY is required to look up email addresses',
-      );
+    if (!config.db) {
+      throw new Error('A database connection is required to look up email addresses');
     }
     return {
       sender,
-      directory: new ClerkEmailDirectory(config.clerkSecretKey),
+      directory: new BetterAuthEmailDirectory(config.db),
     };
   }
   return { sender, directory: new LocalEmailDirectory() };

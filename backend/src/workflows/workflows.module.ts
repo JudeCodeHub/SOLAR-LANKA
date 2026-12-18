@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { getDrizzleToken } from '@nestjs/drizzle';
 import { ScheduleModule } from '@nestjs/schedule';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { LocalPrivateStorage } from '../common/private-storage.js';
+import type * as schema from '../db/schema/index.js';
 import type { Mailer } from '../mail/email-delivery.js';
 import { createMailer } from '../mail/email-delivery.js';
 import { createInngestClient } from './inngest-client.js';
@@ -27,8 +30,11 @@ import { WorkflowsService } from './workflows.service.js';
     },
     {
       provide: MAILER,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): Mailer =>
+      inject: [ConfigService, getDrizzleToken()],
+      useFactory: (
+        config: ConfigService,
+        db: NodePgDatabase<typeof schema>,
+      ): Mailer =>
         createMailer({
           mailBackend: (config.get<string>('SOLAR_MAIL_BACKEND') ?? 'sink') as
             'sink' | 'smtp',
@@ -41,7 +47,7 @@ import { WorkflowsService } from './workflows.service.js';
           smtpUsername: config.get<string>('SOLAR_SMTP_USERNAME'),
           smtpPassword: config.get<string>('SOLAR_SMTP_PASSWORD'),
           smtpStarttls: config.get<string>('SOLAR_SMTP_STARTTLS') !== 'false',
-          clerkSecretKey: config.get<string>('SOLAR_CLERK_SECRET_KEY'),
+          db,
         }),
     },
     {

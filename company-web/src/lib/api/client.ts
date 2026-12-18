@@ -1,0 +1,45 @@
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH";
+    body?: unknown;
+    token: string | null;
+  },
+): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (!res.ok) {
+    const contentType = res.headers.get("content-type") ?? "";
+    let message = res.statusText;
+    if (contentType.includes("application/json")) {
+      const body = await res.json().catch(() => null);
+      if (body && typeof body === "object" && "message" in body) {
+        message = String((body as { message: unknown }).message);
+      }
+    } else if (!contentType.includes("text/html")) {
+      message = (await res.text().catch(() => "")) || res.statusText;
+    }
+    throw new ApiError(res.status, message);
+  }
+
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}

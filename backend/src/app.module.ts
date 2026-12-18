@@ -27,7 +27,6 @@ import { MembershipsModule } from './memberships/memberships.module.js';
 import { QuotationRequestsModule } from './quotation-requests/quotation-requests.module.js';
 import { QuotationsModule } from './quotations/quotations.module.js';
 import { UsersModule } from './users/users.module.js';
-import { WebhooksModule } from './webhooks/webhooks.module.js';
 import { WorkflowsModule } from './workflows/workflows.module.js';
 import { QuotationExportsModule } from './quotation-exports/quotation-exports.module.js';
 
@@ -56,7 +55,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     EducationModule,
     NotificationsModule,
     MediaUploadsModule,
-    WebhooksModule,
     AuditModule,
     AdminUsersModule,
     AdminActivityModule,

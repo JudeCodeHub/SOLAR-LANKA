@@ -43,6 +43,11 @@ export const Service = z.enum(SERVICES);
 
 const CompanyName = z.string().trim().min(1).max(255);
 const CredentialText = z.string().trim().min(1).max(255);
+const CompanyDescription = z.string().trim().min(1).max(2000);
+const ContactEmail = z.string().trim().email().max(255);
+const ContactPhone = z.string().trim().min(1).max(32);
+const Website = z.string().trim().url().max(255);
+const OfficeAddress = z.string().trim().min(1).max(500);
 
 export const DeclaredCredentialSchema = z
   .object({
@@ -63,6 +68,12 @@ export const CompanyCreateSchema = z
     name: CompanyName,
     serviceDistricts: z.array(District).min(1).max(25),
     services: z.array(Service).min(1).max(5),
+    declaredCredentials: z.array(DeclaredCredentialSchema).max(20).optional(),
+    description: CompanyDescription.optional(),
+    contactEmail: ContactEmail.optional(),
+    contactPhone: ContactPhone.optional(),
+    website: Website.optional(),
+    officeAddress: OfficeAddress.optional(),
   })
   .strict()
   .refine((body) => noDuplicates(body.serviceDistricts), {
@@ -80,6 +91,11 @@ export const CompanyProfileUpdateSchema = z
     serviceDistricts: z.array(District).max(25).optional(),
     services: z.array(Service).max(5).optional(),
     declaredCredentials: z.array(DeclaredCredentialSchema).max(20).optional(),
+    description: CompanyDescription.optional(),
+    contactEmail: ContactEmail.optional(),
+    contactPhone: ContactPhone.optional(),
+    website: Website.optional(),
+    officeAddress: OfficeAddress.optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {

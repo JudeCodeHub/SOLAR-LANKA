@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-import { ClerkVerificationService } from './clerk-verification.service.js';
+import { BetterAuthVerificationService } from './better-auth-verification.service.js';
 import { UsersService } from './users.service.js';
 
 /**
@@ -17,7 +17,7 @@ import { UsersService } from './users.service.js';
 @Injectable()
 export class RequireLocalUserGuard implements CanActivate {
   constructor(
-    private readonly clerk: ClerkVerificationService,
+    private readonly betterAuth: BetterAuthVerificationService,
     private readonly users: UsersService,
   ) {}
 
@@ -25,7 +25,9 @@ export class RequireLocalUserGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: unknown }>();
-    const identity = await this.clerk.verify(request.headers.authorization);
+    const identity = await this.betterAuth.verify(
+      request.headers.authorization,
+    );
     const user = await this.users.provisionUser(identity);
     if (user.isSuspended || user.providerState !== 'active') {
       throw new ForbiddenException();
