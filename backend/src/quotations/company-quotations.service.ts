@@ -13,8 +13,10 @@ import type { PaginationParams } from '../common/pagination.js';
 import { pageResponse } from '../common/pagination.js';
 import {
   quotationLineItems,
+  quotationRequests,
   quotationRevisions,
   quotations,
+  requestDeliveries,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { lockedActiveDelivery, scopedDelivery } from './delivery-access.js';
@@ -48,6 +50,67 @@ export class CompanyQuotationsService {
   constructor(
     @InjectDrizzle() private readonly db: NodePgDatabase<typeof schema>,
   ) {}
+
+  /**
+   * Flat list of every quotation across the company's enquiries, each with
+   * its latest revision summary — backs the standalone Offers list page
+   * (there's no per-enquiry context there, unlike the inbox detail view).
+   */
+  async companyQuotationsList(
+    companyId: string,
+    pagination: PaginationParams,
+  ) {
+    const scope = eq(requestDeliveries.companyId, companyId);
+    const [{ value: total }] = await this.db
+      .select({ value: count() })
+      .from(quotations)
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .where(scope);
+    const rows = await this.db
+      .select()
+      .from(quotations)
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .innerJoin(
+        quotationRequests,
+        eq(requestDeliveries.requestId, quotationRequests.id),
+      )
+      .where(scope)
+      .orderBy(desc(quotations.createdAt), desc(quotations.id))
+      .limit(pagination.limit)
+      .offset(pagination.offset);
+
+    const items = await Promise.all(
+      rows.map(async (row) => {
+        const [latest] = await this.db
+          .select()
+          .from(quotationRevisions)
+          .where(eq(quotationRevisions.quotationId, row.quotations.id))
+          .orderBy(desc(quotationRevisions.revisionNumber))
+          .limit(1);
+        return {
+          quotationId: row.quotations.id,
+          deliveryId: row.request_deliveries.id,
+          deliveryStatus: row.request_deliveries.status,
+          district: (row.quotation_requests.requirements as { district: string })
+            .district,
+          revisionNumber: latest?.revisionNumber ?? null,
+          status: latest?.status ?? null,
+          total: latest?.total ?? null,
+          currency: latest?.currency ?? null,
+          sentAt: latest?.sentAt ?? null,
+          validUntil: latest?.validUntil ?? null,
+          createdAt: row.quotations.createdAt,
+        };
+      }),
+    );
+    return pageResponse(pagination, total, items);
+  }
 
   async companyRevisionHistory(
     companyId: string,

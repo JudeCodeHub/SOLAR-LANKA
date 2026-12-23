@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { EnquiryStatusBadge } from "@/components/dashboard/EnquiryStatusBadge";
+import { QuotationSection } from "@/components/dashboard/QuotationSection";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -180,6 +181,8 @@ export function EnquiryDetailClient({ deliveryId }: { deliveryId: string }) {
           </div>
         )}
       </section>
+
+      <QuotationSection companyId={company.id} deliveryId={deliveryId} active={active} />
 
       <section className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/40 p-6">
         <div className="flex items-center gap-2">

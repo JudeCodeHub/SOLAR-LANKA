@@ -6,6 +6,7 @@ import { PermissionsModule } from '../permissions/permissions.module.js';
 import { CompanyInboxController } from './company-inbox.controller.js';
 import { CompanyInboxService } from './company-inbox.service.js';
 import { CompanyQuotationsController } from './company-quotations.controller.js';
+import { CompanyQuotationsListController } from './company-quotations-list.controller.js';
 import { CompanyQuotationsService } from './company-quotations.service.js';
 import { CustomerQuotationsController } from './customer-quotations.controller.js';
 import { CustomerQuotationsService } from './customer-quotations.service.js';
@@ -15,6 +16,7 @@ import { CustomerQuotationsService } from './customer-quotations.service.js';
   controllers: [
     CompanyInboxController,
     CompanyQuotationsController,
+    CompanyQuotationsListController,
     CustomerQuotationsController,
   ],
   providers: [

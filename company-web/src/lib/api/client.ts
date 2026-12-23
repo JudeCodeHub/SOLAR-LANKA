@@ -12,7 +12,7 @@ export class ApiError extends Error {
 export async function apiFetch<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH";
+    method?: "GET" | "POST" | "PATCH" | "PUT";
     body?: unknown;
     token: string | null;
   },
@@ -41,5 +41,35 @@ export async function apiFetch<T>(
   }
 
   if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+/** Multipart upload — no Content-Type set so fetch adds the multipart boundary itself. */
+export async function apiUpload<T>(
+  path: string,
+  options: { file: File; token: string | null },
+): Promise<T> {
+  const form = new FormData();
+  form.set("file", options.file);
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: {
+      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: form,
+  });
+
+  if (!res.ok) {
+    const contentType = res.headers.get("content-type") ?? "";
+    let message = res.statusText;
+    if (contentType.includes("application/json")) {
+      const body = await res.json().catch(() => null);
+      if (body && typeof body === "object" && "message" in body) {
+        message = String((body as { message: unknown }).message);
+      }
+    }
+    throw new ApiError(res.status, message);
+  }
+
   return res.json() as Promise<T>;
 }
