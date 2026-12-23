@@ -42,7 +42,26 @@ export async function authorizeUpload(
       .from(products)
       .where(eq(products.id, parentId));
     if (!product || product.isArchived) throw new NotFoundException();
-    if (user.role !== 'platform_admin') throw new ForbiddenException();
+    if (user.role === 'platform_admin') {
+      // platform admin may manage any product's media
+    } else {
+      const [membership] = await tx
+        .select()
+        .from(companyMemberships)
+        .where(
+          and(
+            eq(companyMemberships.companyId, product.ownerCompanyId),
+            eq(companyMemberships.userId, user.id),
+            eq(companyMemberships.status, 'active'),
+          ),
+        );
+      if (
+        !membership ||
+        (membership.role !== 'company_admin' && membership.role !== 'sales')
+      ) {
+        throw new ForbiddenException();
+      }
+    }
   } else if (policy.parentKind === ParentKind.COMPANY) {
     const [company] = await tx
       .select()

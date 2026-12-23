@@ -40,6 +40,14 @@ export class CompanyProductsController {
     return this.companyProducts.listOwnProducts(companyId, pagination);
   }
 
+  @Get(':productId')
+  async getOwnProduct(
+    @Param('companyId') companyId: string,
+    @Param('productId') productId: string,
+  ) {
+    return this.companyProducts.getOwnProduct(companyId, productId);
+  }
+
   @Post()
   async createProduct(
     @Param('companyId') companyId: string,

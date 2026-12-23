@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CircleHelp, FileText, Inbox, LayoutGrid, LogOut, Megaphone, Users, Wrench } from "lucide-react";
+import { CalendarClock, CircleHelp, FileText, Inbox, LayoutGrid, LogOut, Megaphone, Package, Users, Wrench } from "lucide-react";
 import { motion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -61,6 +61,13 @@ export function DashboardDock() {
       icon: Megaphone,
       href: "/dashboard/promotions",
       onClick: () => router.push("/dashboard/promotions"),
+    },
+    {
+      id: "products",
+      label: "Products",
+      icon: Package,
+      href: "/dashboard/products",
+      onClick: () => router.push("/dashboard/products"),
     },
     {
       id: "installations",

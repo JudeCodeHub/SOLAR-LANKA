@@ -1,7 +1,14 @@
 import { apiFetch } from "./client";
 import type { Page } from "./enquiries";
 
-export type RevisionStatus = "draft" | "sent" | "revised" | "withdrawn";
+export type RevisionStatus =
+  | "draft"
+  | "sent"
+  | "revised"
+  | "accepted"
+  | "declined"
+  | "expired"
+  | "withdrawn";
 
 export type QuotationLine = {
   position: number;
