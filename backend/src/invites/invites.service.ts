@@ -7,7 +7,12 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { AuditAction, recordAudit } from '../common/audit.js';
 import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
-import { companyInvites, companyMemberships } from '../db/schema/index.js';
+import {
+  appUsers,
+  companyInvites,
+  companyMemberships,
+  user as userTable,
+} from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 
 // No 0, O, 1, I or L, so a code read aloud or copied by hand is not misread.
@@ -137,16 +142,28 @@ export class InvitesService {
   }
 
   async listMembers(companyId: string) {
-    return this.db
+    const rows = await this.db
       .select({
         userId: companyMemberships.userId,
         role: companyMemberships.role,
         status: companyMemberships.status,
         createdAt: companyMemberships.createdAt,
+        name: userTable.name,
+        email: userTable.email,
       })
       .from(companyMemberships)
+      .innerJoin(appUsers, eq(appUsers.id, companyMemberships.userId))
+      .leftJoin(userTable, eq(userTable.id, appUsers.clerkSubject))
       .where(eq(companyMemberships.companyId, companyId))
       .orderBy(companyMemberships.createdAt, companyMemberships.id);
+    return rows.map((row) => ({
+      userId: row.userId,
+      role: row.role,
+      status: row.status,
+      createdAt: row.createdAt,
+      name: row.name ?? null,
+      email: row.email ?? null,
+    }));
   }
 
   /** Apply a code to the signed-in account; any unusable code gives the same 404. */

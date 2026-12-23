@@ -70,7 +70,7 @@ export default function OverviewPage() {
         </p>
       </div>
 
-      <section aria-label="Key figures" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section aria-label="Key figures" className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Tile
           icon={CheckCircle2}
           label="Profile completeness"

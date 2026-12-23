@@ -12,7 +12,7 @@ export class ApiError extends Error {
 export async function apiFetch<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH" | "PUT";
+    method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     body?: unknown;
     token: string | null;
   },
