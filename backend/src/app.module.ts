@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { CompaniesModule } from './companies/companies.module.js';
 import { CompanyProductsModule } from './company-products/company-products.module.js';
+import { CompanyPromotionsModule } from './company-promotions/company-promotions.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EducationModule } from './education/education.module.js';
 import { EstimatorModule } from './estimator/estimator.module.js';
@@ -41,6 +42,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     CompaniesModule,
     CompanyProductsModule,
+    CompanyPromotionsModule,
     MembershipsModule,
     InvitesModule,
     FavouritesModule,

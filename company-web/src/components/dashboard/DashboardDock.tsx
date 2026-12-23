@@ -21,9 +21,8 @@ type DockButton = {
 /**
  * The floating content nav from the reference layout: a plain white pill,
  * docked to the left edge on desktop, a bar along the bottom on mobile.
- * Icons we don't have a real feature for yet (offers, promotions,
- * installations, site visits, team) are kept as inert boilerplate, not
- * wired to anything.
+ * Icons we don't have a real feature for yet (site visits, team) are kept
+ * as inert boilerplate, not wired to anything.
  */
 export function DashboardDock() {
   const router = useRouter();
@@ -54,24 +53,21 @@ export function DashboardDock() {
       label: "Offers",
       icon: FileText,
       href: "/dashboard/offers",
-      onClick: () => {},
-      soon: true,
+      onClick: () => router.push("/dashboard/offers"),
     },
     {
       id: "promotions",
       label: "Promotions",
       icon: Megaphone,
       href: "/dashboard/promotions",
-      onClick: () => {},
-      soon: true,
+      onClick: () => router.push("/dashboard/promotions"),
     },
     {
       id: "installations",
       label: "Installations",
       icon: Wrench,
       href: "/dashboard/installations",
-      onClick: () => {},
-      soon: true,
+      onClick: () => router.push("/dashboard/installations"),
     },
     {
       id: "site-visits",

@@ -1855,3 +1855,36 @@ export const favourites = pgTable(
     }),
   ],
 );
+
+export const promotions = pgTable(
+  'promotions',
+  {
+    id: uuid().primaryKey().notNull(),
+    companyId: uuid('company_id').notNull(),
+    title: varchar({ length: 255 }).notNull(),
+    description: text(),
+    imageUrl: text('image_url'),
+    startsAt: timestamp('starts_at', { withTimezone: true, mode: 'string' }),
+    endsAt: timestamp('ends_at', { withTimezone: true, mode: 'string' }),
+    isArchived: boolean('is_archived').default(false).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('ix_promotions_company_id').using(
+      'btree',
+      table.companyId.asc().nullsLast().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.companyId],
+      foreignColumns: [companies.id],
+      name: 'fk_promotions_company',
+    }).onDelete('restrict'),
+    check('ck_promotions_title', sql`length(TRIM(BOTH FROM title)) > 0`),
+    check(
+      'ck_promotions_window',
+      sql`starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at`,
+    ),
+  ],
+);
