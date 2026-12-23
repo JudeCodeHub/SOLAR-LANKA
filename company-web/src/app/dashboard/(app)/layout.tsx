@@ -51,7 +51,7 @@ export default function DashboardAppLayout({ children }: { children: React.React
         </div>
         <DashboardTopBar companyName={company?.name ?? ""} logoUrl={company?.logo?.url ?? null} />
         <DashboardDock />
-        <main className="px-4 py-8 sm:px-6 lg:pl-[104px]">
+        <main className="px-4 py-8 sm:px-6 md:pl-[104px]">
           <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>

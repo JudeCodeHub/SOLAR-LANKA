@@ -21,8 +21,6 @@ type DockButton = {
 /**
  * The floating content nav from the reference layout: a plain white pill,
  * docked to the left edge on desktop, a bar along the bottom on mobile.
- * Icons we don't have a real feature for yet (site visits, team) are kept
- * as inert boilerplate, not wired to anything.
  */
 export function DashboardDock() {
   const router = useRouter();
@@ -81,16 +79,14 @@ export function DashboardDock() {
       label: "Site visits",
       icon: CalendarClock,
       href: "/dashboard/site-visits",
-      onClick: () => {},
-      soon: true,
+      onClick: () => router.push("/dashboard/site-visits"),
     },
     {
       id: "team",
       label: "Team",
       icon: Users,
       href: "/dashboard/team",
-      onClick: () => {},
-      soon: true,
+      onClick: () => router.push("/dashboard/team"),
     },
     {
       id: "support",
@@ -108,10 +104,10 @@ export function DashboardDock() {
   ];
 
   return (
-    <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:inset-x-auto lg:bottom-0 lg:left-7 lg:top-3 lg:items-center">
+    <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center md:inset-x-auto md:bottom-0 md:left-7 md:top-3 md:items-center">
       <motion.nav
         aria-label="Workspace tools"
-        className="relative flex gap-1 rounded-full border border-amber-400 bg-white p-2 shadow-[0_20px_40px_-18px_rgba(20,20,20,.25)] lg:flex-col"
+        className="relative flex gap-1 rounded-full border border-amber-400 bg-white p-2 shadow-[0_20px_40px_-18px_rgba(20,20,20,.25)] md:flex-col"
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.7, ease: EXPO, delay: 0.1 }}
