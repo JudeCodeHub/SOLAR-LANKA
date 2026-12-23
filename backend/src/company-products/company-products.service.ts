@@ -9,6 +9,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { publicMediaFor } from '../common/public-media.js';
 import type { PaginationParams } from '../common/pagination.js';
 import { pageResponse } from '../common/pagination.js';
 import { companies, inverters, panels, products } from '../db/schema/index.js';
@@ -18,10 +19,69 @@ import type {
   ProductListingUpdate,
 } from './company-products.schemas.js';
 
+const PRODUCT_MEDIA_CATEGORIES = [
+  'product_image',
+  'product_datasheet',
+] as const;
+
 type Tx = NodePgDatabase<typeof schema>;
 type ProductRow = typeof products.$inferSelect;
+type PanelRow = typeof panels.$inferSelect;
+type InverterRow = typeof inverters.$inferSelect;
 
-function toView(product: ProductRow) {
+async function specFor(tx: Tx, product: ProductRow) {
+  if (product.kind === 'panel') {
+    const [panel] = await tx
+      .select()
+      .from(panels)
+      .where(eq(panels.productId, product.id));
+    return panel ? { panel: stripProductId(panel), inverter: null } : { panel: null, inverter: null };
+  }
+  const [inverter] = await tx
+    .select()
+    .from(inverters)
+    .where(eq(inverters.productId, product.id));
+  return inverter
+    ? { panel: null, inverter: stripProductId(inverter) }
+    : { panel: null, inverter: null };
+}
+
+function stripProductId<T extends { productId: string }>(
+  row: T,
+): Omit<T, 'productId'> {
+  const { productId: _productId, ...rest } = row;
+  return rest;
+}
+
+async function toView(
+  tx: Tx,
+  product: ProductRow,
+): Promise<{
+  id: string;
+  kind: 'panel' | 'inverter';
+  brand: string;
+  model: string;
+  isArchived: boolean;
+  imageUrls: string[] | null;
+  datasheetUrls: string[] | null;
+  sourceUrl: string | null;
+  indicativePrice: string | null;
+  currency: string | null;
+  isDemoPrice: boolean;
+  companyClaim: string | null;
+  createdAt: string;
+  panel: Omit<PanelRow, 'productId'> | null;
+  inverter: Omit<InverterRow, 'productId'> | null;
+  media: Array<{ id: string; category: string; url: string }>;
+}> {
+  const [spec, mediaByProduct] = await Promise.all([
+    specFor(tx, product),
+    publicMediaFor(tx, {
+      parentKind: 'product',
+      parentIds: [product.id],
+      categories: PRODUCT_MEDIA_CATEGORIES,
+    }),
+  ]);
   return {
     id: product.id,
     kind: product.kind as 'panel' | 'inverter',
@@ -36,6 +96,8 @@ function toView(product: ProductRow) {
     isDemoPrice: product.isDemoPrice,
     companyClaim: product.companyClaim,
     createdAt: product.createdAt,
+    ...spec,
+    media: mediaByProduct.get(product.id) ?? [],
   };
 }
 
@@ -75,7 +137,13 @@ export class CompanyProductsService {
       .orderBy(desc(products.createdAt), desc(products.id))
       .limit(pagination.limit)
       .offset(pagination.offset);
-    return pageResponse(pagination, Number(count), rows.map(toView));
+    const items = await Promise.all(rows.map((row) => toView(this.db, row)));
+    return pageResponse(pagination, Number(count), items);
+  }
+
+  async getOwnProduct(companyId: string, productId: string) {
+    const product = await ownedProduct(this.db, companyId, productId);
+    return toView(this.db, product);
   }
 
   async createProduct(companyId: string, body: ProductCreate) {
@@ -113,7 +181,7 @@ export class CompanyProductsService {
       } else {
         await tx.insert(inverters).values({ productId: id, ...body.inverter });
       }
-      return toView(product!);
+      return toView(tx, product!);
     });
   }
 
@@ -129,7 +197,7 @@ export class CompanyProductsService {
         .set(body)
         .where(eq(products.id, product.id))
         .returning();
-      return toView(updated!);
+      return toView(tx, updated!);
     });
   }
 
@@ -141,7 +209,7 @@ export class CompanyProductsService {
         .set({ isArchived: true })
         .where(eq(products.id, product.id))
         .returning();
-      return toView(updated!);
+      return toView(tx, updated!);
     });
   }
 }
