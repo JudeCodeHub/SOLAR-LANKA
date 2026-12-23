@@ -21,6 +21,7 @@ import {
   quotationRevisions,
   quotations,
   requestDeliveries,
+  user as userTable,
 } from '../db/schema/index.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
@@ -263,9 +264,14 @@ export class TechniciansService {
   /** The people who can be booked: active technicians of this company with active accounts. */
   async companyTechnicians(companyId: string) {
     const rows = await this.db
-      .select({ id: appUsers.id })
+      .select({
+        id: appUsers.id,
+        name: userTable.name,
+        email: userTable.email,
+      })
       .from(appUsers)
       .innerJoin(companyMemberships, eq(companyMemberships.userId, appUsers.id))
+      .leftJoin(userTable, eq(userTable.id, appUsers.clerkSubject))
       .where(
         and(
           eq(companyMemberships.companyId, companyId),
@@ -276,6 +282,10 @@ export class TechniciansService {
         ),
       )
       .orderBy(asc(appUsers.createdAt), asc(appUsers.id));
-    return rows.map((row) => ({ userId: row.id }));
+    return rows.map((row) => ({
+      userId: row.id,
+      name: row.name ?? null,
+      email: row.email ?? null,
+    }));
   }
 }

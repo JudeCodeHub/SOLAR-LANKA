@@ -6,14 +6,21 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { pgError } from '../common/pg-error.js';
+import { pageResponse } from '../common/pagination.js';
+import type { PaginationParams } from '../common/pagination.js';
 import * as schema from '../db/schema/index.js';
 import {
   installationAssignments,
+  installations,
   outboxEvents,
+  quotationRequests,
+  quotationRevisions,
+  quotations,
+  requestDeliveries,
   siteVisitEvents,
   siteVisitSlots,
   siteVisits,
@@ -429,6 +436,65 @@ export class SiteVisitsService {
   async companyVisits(installationId: string, companyId: string) {
     await installationForScope(this.db, installationId, { companyId });
     return this.list(this.db, installationId, true);
+  }
+
+  /** Flat, company-wide list across every installation — backs the standalone Site visits page. */
+  async companyFlatList(companyId: string, pagination: PaginationParams) {
+    const scope = eq(requestDeliveries.companyId, companyId);
+    const [{ value: total }] = await this.db
+      .select({ value: count() })
+      .from(siteVisits)
+      .innerJoin(
+        installations,
+        eq(siteVisits.installationId, installations.id),
+      )
+      .innerJoin(
+        quotationRevisions,
+        eq(installations.acceptedRevisionId, quotationRevisions.id),
+      )
+      .innerJoin(quotations, eq(quotationRevisions.quotationId, quotations.id))
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .where(scope);
+    const rows = await this.db
+      .select()
+      .from(siteVisits)
+      .innerJoin(
+        installations,
+        eq(siteVisits.installationId, installations.id),
+      )
+      .innerJoin(
+        quotationRevisions,
+        eq(installations.acceptedRevisionId, quotationRevisions.id),
+      )
+      .innerJoin(quotations, eq(quotationRevisions.quotationId, quotations.id))
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .innerJoin(
+        quotationRequests,
+        eq(requestDeliveries.requestId, quotationRequests.id),
+      )
+      .where(scope)
+      .orderBy(desc(siteVisits.createdAt), desc(siteVisits.id))
+      .limit(pagination.limit)
+      .offset(pagination.offset);
+
+    const items = await Promise.all(
+      rows.map(async (row) => {
+        const view = await this.view(this.db, row.site_visits, true);
+        return {
+          ...view,
+          district:
+            (row.quotation_requests.requirements as { district: string })
+              .district ?? null,
+        };
+      }),
+    );
+    return pageResponse(pagination, total, items);
   }
 
   private async companyVisit(
