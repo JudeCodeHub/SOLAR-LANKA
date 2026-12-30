@@ -1,6 +1,8 @@
 import { apiFetch } from "./client";
 import type { Page } from "./enquiries";
 
+export type PromotionStatus = "live" | "scheduled" | "ended" | "archived";
+
 export type Promotion = {
   id: string;
   title: string;
@@ -10,17 +12,19 @@ export type Promotion = {
   endsAt: string | null;
   isArchived: boolean;
   createdAt: string;
+  status: PromotionStatus;
 };
 
 export type PromotionCreateInput = {
   title: string;
   description: string | null;
-  imageUrl: string | null;
+  imageUrl: string;
+  /** Left empty, the offer starts immediately. */
   startsAt: string | null;
-  endsAt: string | null;
+  endsAt: string;
 };
 
-export type PromotionUpdateInput = Partial<PromotionCreateInput>;
+export type PromotionUpdateInput = Partial<Omit<PromotionCreateInput, "startsAt"> & { startsAt: string }>;
 
 function base(companyId: string) {
   return `/companies/${companyId}/promotions`;

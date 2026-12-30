@@ -82,7 +82,7 @@ export const ProductCreateSchema = z
   });
 export type ProductCreate = z.infer<typeof ProductCreateSchema>;
 
-/** Ported from the FastAPI backend's `app/api/schemas/company_products.py`: no panel/inverter specs here. */
+/** Ported from the FastAPI backend's `app/api/schemas/company_products.py`: specifications can also be corrected. */
 export const ProductListingUpdateSchema = z
   .object({
     brand: Name.optional(),
@@ -94,6 +94,8 @@ export const ProductListingUpdateSchema = z
     currency: Currency,
     isDemoPrice: z.boolean().optional(),
     companyClaim: z.string().trim().max(2000).nullable().optional(),
+    panel: PanelEditSchema.optional(),
+    inverter: InverterEditSchema.optional(),
   })
   .strict()
   .superRefine((body, ctx) => {

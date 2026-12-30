@@ -1,4 +1,4 @@
-# Local planning documents not yet moved into docs/ (keep future README and docs versioned)
+# Local planning documents
 /ui_checklist.md
 /ui_photo_prompts.md
 
@@ -132,3 +132,7 @@ Desktop.ini
 /frontend/playwright-report/
 /old
 CLAUDE.md
+
+# Documents, their sample pictures, and all Markdown stay on this machine
+/docs/
+*.md

@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -63,6 +65,15 @@ export class CompanyProductsController {
     @Body({ schema: ProductListingUpdateSchema }) body: ProductListingUpdate,
   ) {
     return this.companyProducts.updateProduct(companyId, productId, body);
+  }
+
+  @Delete(':productId')
+  @HttpCode(204)
+  async deleteProduct(
+    @Param('companyId') companyId: string,
+    @Param('productId') productId: string,
+  ) {
+    await this.companyProducts.deleteProduct(companyId, productId);
   }
 
   @Post(':productId/archive')

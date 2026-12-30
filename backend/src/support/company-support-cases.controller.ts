@@ -1,4 +1,12 @@
-import { Controller, Get, Header, Param, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Param,
+  Res,
+  UseGuards,
+  StreamableFile,
+} from '@nestjs/common';
 import type { Response } from 'express';
 
 import { RequireLocalUserGuard } from '../auth/require-local-user.guard.js';
@@ -51,6 +59,7 @@ export class CompanySupportCasesController {
       'Content-Disposition': `attachment; filename="support-photo.${result.extension}"`,
       'Content-Type': result.mimeType,
     });
-    return result.content;
+    // A bare Buffer would be sent as JSON.
+    return new StreamableFile(result.content);
   }
 }

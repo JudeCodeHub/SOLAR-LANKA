@@ -14,10 +14,12 @@ import {
 
 type Tx = NodePgDatabase<typeof schema>;
 
-/** The one company role each company-owned upload category is restricted to. */
-const COMPANY_ROLE: Partial<Record<AssetCategory, string>> = {
-  [AssetCategory.COMPANY_LOGO]: 'company_admin',
-  [AssetCategory.COMPANY_CREDENTIAL_DOCUMENT]: 'company_admin',
+/** The company roles each company-owned upload category is restricted to. */
+const COMPANY_ROLES: Partial<Record<AssetCategory, string[]>> = {
+  [AssetCategory.COMPANY_LOGO]: ['company_admin'],
+  [AssetCategory.COMPANY_CREDENTIAL_DOCUMENT]: ['company_admin'],
+  // Matches who may publish promotions.
+  [AssetCategory.PROMOTION_IMAGE]: ['company_admin', 'sales'],
 };
 
 /**
@@ -78,7 +80,7 @@ export async function authorizeUpload(
           eq(companyMemberships.status, 'active'),
         ),
       );
-    if (!membership || membership.role !== COMPANY_ROLE[category]) {
+    if (!membership || !COMPANY_ROLES[category]?.includes(membership.role)) {
       throw new ForbiddenException();
     }
   } else {

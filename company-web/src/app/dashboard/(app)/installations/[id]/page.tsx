@@ -1,6 +1,6 @@
 export const instant = false;
 
-import { InstallationDetailClient } from "@/components/dashboard/InstallationDetailClient";
+import { InstallationDetailClient } from "@/components/dashboard/installations/InstallationDetailClient";
 
 export default async function InstallationDetailPage({
   params,

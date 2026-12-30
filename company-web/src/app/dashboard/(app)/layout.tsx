@@ -14,8 +14,9 @@ import { getAuthToken } from "@/lib/auth-client";
 
 export default function DashboardAppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  // The requests inbox fills the window and scrolls inside its own panes, never as a page.
-  const fitsWindow = usePathname().startsWith("/dashboard/requests");
+  // The requests inbox and the product form fill the window and scroll inside their own panes.
+  const pathname = usePathname();
+  const fitsWindow = pathname.startsWith("/dashboard/requests") || pathname.startsWith("/dashboard/products/");
   const [company, setCompany] = useState<Company | null>(null);
 
   useEffect(() => {

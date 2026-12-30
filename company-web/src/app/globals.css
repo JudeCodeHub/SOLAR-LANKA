@@ -22,11 +22,13 @@ body {
   font-family: var(--font-sans);
 }
 
-/* The landing page scrolls as usual but shows no scroll bar. */
-html:has([data-hero]) {
+/* The landing page and long forms scroll as usual but show no scroll bar. */
+html:has([data-hero]),
+html:has([data-page-no-scrollbar]) {
   scrollbar-width: none;
 }
-html:has([data-hero])::-webkit-scrollbar {
+html:has([data-hero])::-webkit-scrollbar,
+html:has([data-page-no-scrollbar])::-webkit-scrollbar {
   display: none;
 }
 

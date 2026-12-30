@@ -21,6 +21,8 @@ type AttachResponse = {
   category: AssetCategory;
   parentId: string;
   visibility: "public" | "private";
+  /** The address as the server stored it. */
+  url: string;
 };
 
 function requestUpload(
@@ -101,6 +103,5 @@ export async function uploadProductMedia(
     },
     token,
   );
-  void attached;
-  return uploaded.url;
+  return attached.url;
 }

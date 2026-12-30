@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 
@@ -48,6 +49,20 @@ export class CompanyAssignmentsController {
       membership.companyId,
       membership.userId,
       body,
+    );
+  }
+
+  @Put(':technicianId/supervisor')
+  @HttpCode(204)
+  async makeSupervisor(
+    @Param('installationId') installationId: string,
+    @Param('technicianId') technicianId: string,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    await this.technicians.makeSupervisor(
+      installationId,
+      technicianId,
+      membership.companyId,
     );
   }
 
