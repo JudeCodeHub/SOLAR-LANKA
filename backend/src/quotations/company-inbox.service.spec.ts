@@ -15,9 +15,10 @@ import {
   quotationRequests,
   requestDeliveries,
   requestDeliveryNotes,
+  user,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
-import { CompanyInboxService } from './company-inbox.service.js';
+import { CompanyInboxService, monthlyUsage } from './company-inbox.service.js';
 
 /**
  * Exercises CompanyInboxService against the real dev database (no mocks for
@@ -46,20 +47,27 @@ describe('CompanyInboxService', () => {
     service = moduleRef.get(CompanyInboxService);
     db = moduleRef.get(getDrizzleToken());
 
-    await db
-      .insert(companies)
-      .values([
-        { id: companyId, name: 'Test Solar Co' },
-        { id: otherCompanyId, name: 'Another Solar Co' },
-      ]);
+    await db.insert(companies).values([
+      { id: companyId, name: 'Test Solar Co' },
+      { id: otherCompanyId, name: 'Another Solar Co' },
+    ]);
     await db.insert(appUsers).values({
       id: customerId,
       clerkSubject: `test-customer-${customerId}`,
     });
+    await db.insert(user).values({
+      id: `test-customer-${customerId}`,
+      name: 'Test Customer',
+      email: `${customerId}@example.com`,
+    });
     await db.insert(quotationRequests).values({
       id: requestId,
       customerId,
-      requirements: { district: 'Colombo' },
+      requirements: {
+        district: 'Colombo',
+        details: 'Two-storey house',
+        monthlyConsumptionKwh: 300,
+      },
     });
     const [delivery] = await db
       .insert(requestDeliveries)
@@ -78,13 +86,10 @@ describe('CompanyInboxService', () => {
     await db
       .delete(quotationRequests)
       .where(eq(quotationRequests.id, requestId));
+    await db.delete(user).where(eq(user.id, `test-customer-${customerId}`));
     await db.delete(appUsers).where(eq(appUsers.id, customerId));
-    await db
-      .delete(companies)
-      .where(eq(companies.id, companyId));
-    await db
-      .delete(companies)
-      .where(eq(companies.id, otherCompanyId));
+    await db.delete(companies).where(eq(companies.id, companyId));
+    await db.delete(companies).where(eq(companies.id, otherCompanyId));
     await moduleRef.close();
   });
 
@@ -100,7 +105,15 @@ describe('CompanyInboxService', () => {
       requestId,
       status: 'submitted',
       district: 'Colombo',
+      details: 'Two-storey house',
+      monthlyConsumptionKwh: 300,
     });
+  });
+
+  it('reads monthly usage from either stored spelling', () => {
+    expect(monthlyUsage({ monthlyConsumptionKwh: 250 })).toBe(250);
+    expect(monthlyUsage({ monthly_consumption_kwh: '300.000' })).toBe(300);
+    expect(monthlyUsage({ monthlyConsumptionKwh: null })).toBeNull();
   });
 
   it('does not list a delivery addressed to a different company', async () => {
@@ -149,9 +162,14 @@ describe('CompanyInboxService', () => {
   });
 
   it('adds an internal note and lists it newest first, never leaking to another company', async () => {
-    const note = await service.addDeliveryNote(companyId, deliveryId, customerId, {
-      body: 'Called the customer, awaiting a callback.',
-    });
+    const note = await service.addDeliveryNote(
+      companyId,
+      deliveryId,
+      customerId,
+      {
+        body: 'Called the customer, awaiting a callback.',
+      },
+    );
     expect(note.body).toBe('Called the customer, awaiting a callback.');
 
     const notes = await service.listDeliveryNotes(companyId, deliveryId, {

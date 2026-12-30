@@ -14,6 +14,7 @@ import { Decimal } from '../estimator/decimal.js';
 import type { PaginationParams } from '../common/pagination.js';
 import { pageResponse } from '../common/pagination.js';
 import {
+  appUsers,
   outboxEvents,
   products,
   quotationLineItems,
@@ -22,6 +23,7 @@ import {
   requestDeliveries,
   requestDeliveryNotes,
   quotationRequests,
+  user,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import type {
@@ -36,13 +38,35 @@ import type {
   QuotationRequestRow,
 } from './delivery-access.js';
 
-function inboxItem(delivery: RequestDelivery, request: QuotationRequestRow) {
+/** New requests store `monthlyConsumptionKwh`; rows from the old backend use snake_case. */
+export function monthlyUsage(requirements: unknown): number | null {
+  const data = requirements as Record<string, unknown>;
+  const value = data.monthlyConsumptionKwh ?? data.monthly_consumption_kwh;
+  return value === null || value === undefined ? null : Number(value);
+}
+
+function inboxItem(
+  delivery: RequestDelivery,
+  request: QuotationRequestRow,
+  customer: { name: string; email: string; image: string | null } | null,
+  accepted: boolean,
+) {
+  const { district, details } = request.requirements as {
+    district: string;
+    details?: string;
+  };
   return {
     id: delivery.id,
     requestId: request.id,
     status: delivery.status,
+    accepted,
     createdAt: delivery.createdAt,
-    district: (request.requirements as { district: string }).district,
+    customerName: customer?.name ?? null,
+    customerEmail: customer?.email ?? null,
+    customerImage: customer?.image ?? null,
+    district,
+    details: details ?? '',
+    monthlyConsumptionKwh: monthlyUsage(request.requirements),
   };
 }
 
@@ -52,6 +76,22 @@ export class CompanyInboxService {
   constructor(
     @InjectDrizzle() private readonly db: NodePgDatabase<typeof schema>,
   ) {}
+
+  /** Which of these deliveries hold a quotation the customer has accepted. */
+  private async acceptedDeliveries(deliveryIds: string[]) {
+    if (deliveryIds.length === 0) return new Set<string>();
+    const rows = await this.db
+      .select({ deliveryId: quotations.deliveryId })
+      .from(quotationRevisions)
+      .innerJoin(quotations, eq(quotations.id, quotationRevisions.quotationId))
+      .where(
+        and(
+          eq(quotationRevisions.status, 'accepted'),
+          inArray(quotations.deliveryId, deliveryIds),
+        ),
+      );
+    return new Set(rows.map((row) => row.deliveryId));
+  }
 
   async companyInbox(companyId: string, pagination: PaginationParams) {
     const [{ value: total }] = await this.db
@@ -65,14 +105,26 @@ export class CompanyInboxService {
         quotationRequests,
         eq(requestDeliveries.requestId, quotationRequests.id),
       )
+      .leftJoin(appUsers, eq(appUsers.id, quotationRequests.customerId))
+      .leftJoin(user, eq(user.id, appUsers.clerkSubject))
       .where(eq(requestDeliveries.companyId, companyId))
       .orderBy(desc(requestDeliveries.createdAt), desc(requestDeliveries.id))
       .limit(pagination.limit)
       .offset(pagination.offset);
+    const accepted = await this.acceptedDeliveries(
+      rows.map((r) => r.request_deliveries.id),
+    );
     return pageResponse(
       pagination,
       total,
-      rows.map((r) => inboxItem(r.request_deliveries, r.quotation_requests)),
+      rows.map((r) =>
+        inboxItem(
+          r.request_deliveries,
+          r.quotation_requests,
+          r.user,
+          accepted.has(r.request_deliveries.id),
+        ),
+      ),
     );
   }
 
@@ -84,6 +136,8 @@ export class CompanyInboxService {
         quotationRequests,
         eq(requestDeliveries.requestId, quotationRequests.id),
       )
+      .leftJoin(appUsers, eq(appUsers.id, quotationRequests.customerId))
+      .leftJoin(user, eq(user.id, appUsers.clerkSubject))
       .where(
         and(
           eq(requestDeliveries.id, deliveryId),
@@ -93,7 +147,12 @@ export class CompanyInboxService {
     if (!row) throw new NotFoundException();
     const { request_deliveries: delivery, quotation_requests: request } = row;
     return {
-      ...inboxItem(delivery, request),
+      ...inboxItem(
+        delivery,
+        request,
+        row.user,
+        (await this.acceptedDeliveries([delivery.id])).has(delivery.id),
+      ),
       viewedAt: delivery.viewedAt,
       requirements: request.requirements,
     };
@@ -202,21 +261,31 @@ export class CompanyInboxService {
           );
         }
       }
-      let totals;
-      try {
-        totals = calculateTotals(
-          body.lines.map((l) => ({
-            quantity: l.quantity,
-            unitPrice: l.unitPrice,
-          })),
-          {
-            discountKind: body.discountKind,
-            discountValue: body.discountValue,
-            taxRatePercent: body.taxRatePercent,
-          },
-        );
-      } catch (error) {
-        throw new UnprocessableEntityException((error as Error).message);
+      // Totals need at least one line; an empty draft is simply zero.
+      const zero = new Decimal(0);
+      let totals = {
+        subtotal: zero,
+        discount: zero,
+        tax: zero,
+        total: zero,
+        lineTotals: [] as readonly Decimal[],
+      };
+      if (body.lines.length > 0) {
+        try {
+          totals = calculateTotals(
+            body.lines.map((l) => ({
+              quantity: l.quantity,
+              unitPrice: l.unitPrice,
+            })),
+            {
+              discountKind: body.discountKind,
+              discountValue: body.discountValue,
+              taxRatePercent: body.taxRatePercent,
+            },
+          );
+        } catch (error) {
+          throw new UnprocessableEntityException((error as Error).message);
+        }
       }
       await tx
         .update(quotationRevisions)
@@ -234,24 +303,27 @@ export class CompanyInboxService {
           exclusions: body.exclusions,
           validityDays: body.validityDays,
           notes: body.notes,
+          advancePercent: body.advancePercent.toFixed(2),
         })
         .where(eq(quotationRevisions.id, revision.id));
       await tx
         .delete(quotationLineItems)
         .where(eq(quotationLineItems.revisionId, revision.id));
-      await tx.insert(quotationLineItems).values(
-        body.lines.map((line, index) => ({
-          id: randomUUID(),
-          revisionId: revision.id,
-          position: index + 1,
-          kind: line.kind,
-          productId: line.productId,
-          description: line.description,
-          quantity: line.quantity.toFixed(3),
-          unitPrice: line.unitPrice.toFixed(2),
-          lineTotal: totals.lineTotals[index]!.toFixed(2),
-        })),
-      );
+      if (body.lines.length > 0) {
+        await tx.insert(quotationLineItems).values(
+          body.lines.map((line, index) => ({
+            id: randomUUID(),
+            revisionId: revision.id,
+            position: index + 1,
+            kind: line.kind,
+            productId: line.productId,
+            description: line.description,
+            quantity: line.quantity.toFixed(3),
+            unitPrice: line.unitPrice.toFixed(2),
+            lineTotal: totals.lineTotals[index]!.toFixed(2),
+          })),
+        );
+      }
       return {
         quotationId: quotation.id,
         revisionId: revision.id,
@@ -296,18 +368,8 @@ export class CompanyInboxService {
       if (!revision || revision.status !== 'draft') {
         throw new ConflictException('Only the current draft can be sent.');
       }
-      const [previous] = await tx
+      const issued = await tx
         .select()
-        .from(quotationRevisions)
-        .where(
-          and(
-            eq(quotationRevisions.quotationId, quotation.id),
-            eq(quotationRevisions.status, 'sent'),
-          ),
-        )
-        .for('update');
-      const [anySent] = await tx
-        .select({ id: quotationRevisions.id })
         .from(quotationRevisions)
         .where(
           and(
@@ -315,16 +377,15 @@ export class CompanyInboxService {
             isNotNull(quotationRevisions.sentAt),
           ),
         )
-        .limit(1);
-      const hasSentHistory = !!anySent;
+        .orderBy(desc(quotationRevisions.revisionNumber))
+        .for('update');
+      const previous = issued[0];
       if (
-        hasSentHistory &&
-        (!previous ||
-          !previous.validUntil ||
-          new Date() >= new Date(previous.validUntil))
+        issued.some((r) => r.status === 'accepted') ||
+        previous?.status === 'declined'
       ) {
         throw new ConflictException(
-          'The prior sent offer is no longer eligible for revision.',
+          'The customer has already responded to this quotation.',
         );
       }
       if (
@@ -417,12 +478,16 @@ export class CompanyInboxService {
           sentAt: sentAt.toISOString(),
           validUntil: validUntil.toISOString(),
           status: 'sent',
+          advancePercent: revision.advancePercent ?? '50',
         })
         .where(eq(quotationRevisions.id, revision.id));
-      if (previous) {
+      // A lapsed offer is recorded as expired; a withdrawn one stays as it is.
+      if (previous?.status === 'sent') {
+        const lapsed =
+          !previous.validUntil || sentAt >= new Date(previous.validUntil);
         await tx
           .update(quotationRevisions)
-          .set({ status: 'revised' })
+          .set({ status: lapsed ? 'expired' : 'revised' })
           .where(eq(quotationRevisions.id, previous.id));
       }
       await tx.insert(outboxEvents).values({
@@ -536,9 +601,11 @@ export class CompanyInboxService {
       .select({ value: count() })
       .from(requestDeliveryNotes)
       .where(eq(requestDeliveryNotes.deliveryId, deliveryId));
-    const notes = await this.db
-      .select()
+    const rows = await this.db
+      .select({ note: requestDeliveryNotes, authorName: user.name })
       .from(requestDeliveryNotes)
+      .leftJoin(appUsers, eq(appUsers.id, requestDeliveryNotes.authorId))
+      .leftJoin(user, eq(user.id, appUsers.clerkSubject))
       .where(eq(requestDeliveryNotes.deliveryId, deliveryId))
       .orderBy(
         desc(requestDeliveryNotes.createdAt),
@@ -546,6 +613,10 @@ export class CompanyInboxService {
       )
       .limit(pagination.limit)
       .offset(pagination.offset);
+    const notes = rows.map(({ note, authorName }) => ({
+      ...note,
+      authorName,
+    }));
     return pageResponse(pagination, total, notes);
   }
 

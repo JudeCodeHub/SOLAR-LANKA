@@ -44,7 +44,16 @@ export async function apiFetch<T>(
   return res.json() as Promise<T>;
 }
 
-/** Multipart upload — no Content-Type set so fetch adds the multipart boundary itself. */
+/** For private files, which an <img src> or <a href> can't fetch with a bearer token. */
+export async function apiBlob(path: string, token: string | null): Promise<Blob> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  return res.blob();
+}
+
+/** Multipart upload —no Content-Type set so fetch adds the multipart boundary itself. */
 export async function apiUpload<T>(
   path: string,
   options: { file: File; token: string | null },

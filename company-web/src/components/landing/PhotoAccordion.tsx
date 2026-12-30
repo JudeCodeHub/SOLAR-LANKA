@@ -14,7 +14,7 @@ const PANELS: Panel[] = [
   {
     id: "6931199",
     label: "Connect",
-    caption: "Every enquiry lands in one inbox — reply before anyone else.",
+    caption: "Every request lands in one inbox — reply before anyone else.",
   },
   {
     id: "6823618",

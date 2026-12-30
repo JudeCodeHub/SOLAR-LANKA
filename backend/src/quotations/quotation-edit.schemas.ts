@@ -27,7 +27,8 @@ const DraftLineInputSchema = z
 
 export const DraftTermsInputSchema = z
   .object({
-    lines: z.array(DraftLineInputSchema).min(1).max(50),
+    // A draft may be saved without items; issuing still requires one.
+    lines: z.array(DraftLineInputSchema).max(50),
     discountKind: z.enum(['none', 'fixed', 'percent']).default('none'),
     discountValue: MoneyAmount.refine((value) => value.gte(0)).default(
       new Decimal(0),
@@ -45,6 +46,8 @@ export const DraftTermsInputSchema = z
     exclusions: z.string().trim().min(1).max(2000).nullable().default(null),
     validityDays: z.number().int().min(1).max(90).nullable().default(null),
     notes: z.string().trim().max(4000).nullable().default(null),
+    // The share of the total asked for before the work starts.
+    advancePercent: z.number().min(0).max(100).default(50),
   })
   .strict()
   .superRefine((body, ctx) => {

@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Header,
   Param,
@@ -70,6 +71,22 @@ export class CompanyQuotationsController {
       membership.companyId,
       deliveryId,
       quotationId,
+    );
+  }
+
+  @Delete(':quotationId/revisions/:revisionId')
+  @RequireCompanyPermission(Action.QUOTATION_REVISE, Scope.DELIVERY_COMPANY)
+  async discardQuotationDraft(
+    @Param('deliveryId') deliveryId: string,
+    @Param('quotationId') quotationId: string,
+    @Param('revisionId') revisionId: string,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.quotations.discardQuotationDraft(
+      membership.companyId,
+      deliveryId,
+      quotationId,
+      revisionId,
     );
   }
 

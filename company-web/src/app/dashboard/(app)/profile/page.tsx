@@ -86,7 +86,7 @@ function ProfileEditor({ company, setCompany }: { company: Company; setCompany: 
       setValue((prev) => ({ ...prev, logoFile: null }));
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "The request could not be completed. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -96,9 +96,6 @@ function ProfileEditor({ company, setCompany }: { company: Company; setCompany: 
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-xl font-semibold text-gray-900">Company profile</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Shown on your public listing. Changes go live as soon as you save.
-        </p>
       </div>
 
       {SECTIONS.map(({ key, title, Step }, i) => (

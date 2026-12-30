@@ -10,7 +10,7 @@ const stats = [
   },
   {
     value: "1",
-    label: "inbox for every enquiry and quote",
+    label: "inbox for every request and quote",
     color: "text-(--brand-orange)",
   },
   {
@@ -28,7 +28,7 @@ export function CtaBanner() {
           Stop losing jobs to whoever replies first.
         </h2>
         <p className="mx-auto mb-12 max-w-lg text-gray-400">
-          List your company on Solar Lanka and run enquiries, quotes, and
+          List your company on Solar Lanka and run requests, quotes, and
           installations from one dashboard.
         </p>
 

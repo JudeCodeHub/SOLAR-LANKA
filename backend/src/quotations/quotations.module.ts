@@ -5,6 +5,7 @@ import { CompaniesModule } from '../companies/companies.module.js';
 import { PermissionsModule } from '../permissions/permissions.module.js';
 import { CompanyInboxController } from './company-inbox.controller.js';
 import { CompanyInboxService } from './company-inbox.service.js';
+import { CompanyPaymentsService } from './company-payments.service.js';
 import { CompanyQuotationsController } from './company-quotations.controller.js';
 import { CompanyQuotationsListController } from './company-quotations-list.controller.js';
 import { CompanyQuotationsService } from './company-quotations.service.js';
@@ -21,6 +22,7 @@ import { CustomerQuotationsService } from './customer-quotations.service.js';
   ],
   providers: [
     CompanyInboxService,
+    CompanyPaymentsService,
     CompanyQuotationsService,
     CustomerQuotationsService,
   ],

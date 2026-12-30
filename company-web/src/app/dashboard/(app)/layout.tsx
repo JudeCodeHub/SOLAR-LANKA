@@ -1,7 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Toaster } from "sonner";
+
+import { ConfirmProvider } from "@/components/dashboard/ConfirmDialog";
 
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 import { DashboardDock } from "@/components/dashboard/DashboardDock";
@@ -11,6 +14,8 @@ import { getAuthToken } from "@/lib/auth-client";
 
 export default function DashboardAppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  // The requests inbox fills the window and scrolls inside its own panes, never as a page.
+  const fitsWindow = usePathname().startsWith("/dashboard/requests");
   const [company, setCompany] = useState<Company | null>(null);
 
   useEffect(() => {
@@ -43,7 +48,7 @@ export default function DashboardAppLayout({ children }: { children: React.React
 
   return (
     <DashboardContext.Provider value={{ company, setCompany }}>
-      <div className="relative min-h-screen overflow-hidden bg-[#fdf6ec]">
+      <div className={`relative min-h-screen overflow-x-clip bg-[#fdf6ec] ${fitsWindow ? "lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden" : ""}`}>
         <div className="dashboard-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
           <i />
           <i />
@@ -51,9 +56,12 @@ export default function DashboardAppLayout({ children }: { children: React.React
         </div>
         <DashboardTopBar companyName={company?.name ?? ""} logoUrl={company?.logo?.url ?? null} />
         <DashboardDock />
-        <main className="px-4 py-8 sm:px-6 md:pl-[104px]">
-          <div className="mx-auto max-w-6xl">{children}</div>
+        <main className={`px-4 py-8 sm:px-6 md:pl-[104px] ${fitsWindow ? "lg:min-h-0 lg:flex-1 lg:pt-6 lg:pb-0" : ""}`}>
+          <div className={`mx-auto max-w-[1600px] ${fitsWindow ? "lg:h-full" : ""}`}>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </div>
         </main>
+        <Toaster position="bottom-right" richColors />
       </div>
     </DashboardContext.Provider>
   );

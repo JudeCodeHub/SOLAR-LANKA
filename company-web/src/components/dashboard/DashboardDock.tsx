@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CircleHelp, FileText, Inbox, LayoutGrid, LogOut, Megaphone, Package, Users, Wrench } from "lucide-react";
+import { CalendarClock, CircleHelp, Inbox, LayoutGrid, LogOut, Megaphone, Package, Users, Wrench, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -40,18 +40,18 @@ export function DashboardDock() {
       onClick: () => router.push("/dashboard/overview"),
     },
     {
-      id: "enquiries",
-      label: "Enquiries",
+      id: "requests",
+      label: "Requests",
       icon: Inbox,
-      href: "/dashboard/enquiries",
-      onClick: () => router.push("/dashboard/enquiries"),
+      href: "/dashboard/requests",
+      onClick: () => router.push("/dashboard/requests"),
     },
     {
-      id: "offers",
-      label: "Offers",
-      icon: FileText,
-      href: "/dashboard/offers",
-      onClick: () => router.push("/dashboard/offers"),
+      id: "payments",
+      label: "Payments",
+      icon: Wallet,
+      href: "/dashboard/payments",
+      onClick: () => router.push("/dashboard/payments"),
     },
     {
       id: "promotions",

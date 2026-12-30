@@ -8,5 +8,5 @@ export default async function EnquiryDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <EnquiryDetailClient deliveryId={id} />;
+  return <EnquiryDetailClient key={id} deliveryId={id} />;
 }

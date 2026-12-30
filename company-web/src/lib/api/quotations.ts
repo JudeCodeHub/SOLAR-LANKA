@@ -30,6 +30,7 @@ export type QuotationTerms = {
   exclusions: string | null;
   validityDays: number | null;
   notes: string | null;
+  advancePercent: string | null;
   subtotal: string | null;
   discount: string | null;
   tax: string | null;
@@ -76,20 +77,39 @@ export type DraftTermsInput = {
   exclusions: string | null;
   validityDays: number | null;
   notes: string | null;
+  advancePercent: number;
 };
 
+/** A quotation the customer has accepted. */
 export type QuotationListItem = {
   quotationId: string;
   deliveryId: string;
-  deliveryStatus: string;
+  revisionId: string;
+  revisionNumber: number;
+  customerName: string | null;
+  customerImage: string | null;
   district: string;
-  revisionNumber: number | null;
-  status: RevisionStatus | null;
   total: string | null;
   currency: string | null;
   sentAt: string | null;
-  validUntil: string | null;
-  createdAt: string;
+  acceptedAt: string | null;
+  advancePercent: string | null;
+  /** Every installation step is completed. */
+  workFinished: boolean;
+  /** Days since the last step was completed; null when that date is unknown. */
+  daysOverdue: number | null;
+  /** Total of the payments recorded so far. */
+  received: string;
+};
+
+export type PaymentMethod = "cash" | "bank_transfer" | "cheque";
+
+export type Payment = {
+  id: string;
+  amount: string;
+  paidOn: string;
+  method: PaymentMethod;
+  reference: string | null;
 };
 
 function base(companyId: string, deliveryId: string) {
@@ -172,6 +192,26 @@ export function listQuotationRevisions(
   );
 }
 
+export type QuotationRevisionDetail = Omit<QuotationRevisionSummary, "createdAt"> & {
+  capacityKwp: string | null;
+  warrantyTerms: string | null;
+  exclusions: string | null;
+  advancePercent: string | null;
+  lines: QuotationLine[];
+};
+
+export function getQuotationRevision(
+  companyId: string,
+  deliveryId: string,
+  quotationId: string,
+  revisionId: string,
+  token: string | null,
+) {
+  return apiFetch<QuotationRevisionDetail>(`${base(companyId, deliveryId)}/${quotationId}/revisions/${revisionId}`, {
+    token,
+  });
+}
+
 export function startQuotationRevision(
   companyId: string,
   deliveryId: string,
@@ -195,4 +235,34 @@ export function withdrawQuotationRevision(
     method: "POST",
     token,
   });
+}
+
+/** Removes a new price that was opened but not changed. */
+export function discardQuotationDraft(
+  companyId: string,
+  deliveryId: string,
+  quotationId: string,
+  revisionId: string,
+  token: string | null,
+) {
+  return apiFetch(`${base(companyId, deliveryId)}/${quotationId}/revisions/${revisionId}`, { method: "DELETE", token });
+}
+
+const payments = (companyId: string, quotationId: string) => `/companies/${companyId}/quotations/${quotationId}/payments`;
+
+export function listPayments(companyId: string, quotationId: string, token: string | null) {
+  return apiFetch<Payment[]>(payments(companyId, quotationId), { token });
+}
+
+export function recordPayment(
+  companyId: string,
+  quotationId: string,
+  input: { amount: number; paidOn: string; method: PaymentMethod; reference: string | null },
+  token: string | null,
+) {
+  return apiFetch<{ id: string }>(payments(companyId, quotationId), { method: "POST", body: input, token });
+}
+
+export function removePayment(companyId: string, quotationId: string, paymentId: string, token: string | null) {
+  return apiFetch<void>(`${payments(companyId, quotationId)}/${paymentId}`, { method: "DELETE", token });
 }

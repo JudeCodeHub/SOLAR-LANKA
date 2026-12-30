@@ -15,7 +15,7 @@ const figtree = Figtree({
 export const metadata: Metadata = {
   title: "Solar Lanka — List your solar company",
   description:
-    "Stop losing leads to whoever replies first. List your solar installation company on Solar Lanka and manage enquiries, quotes, and installations from one dashboard.",
+    "Stop losing leads to whoever replies first. List your solar installation company on Solar Lanka and manage requests, quotes, and installations from one dashboard.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

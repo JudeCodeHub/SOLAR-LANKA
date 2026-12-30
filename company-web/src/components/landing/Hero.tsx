@@ -14,7 +14,7 @@ export function Hero() {
             Win the job.
           </h1>
           <p className="mx-auto mb-8 max-w-xl text-lg text-gray-600 md:mx-0">
-            Enquiries, quotes, and installations  all from one dashboard
+            Requests, quotes, and installations  all from one dashboard
             built for Sri Lanka&apos;s solar companies.
           </p>
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row md:justify-start">

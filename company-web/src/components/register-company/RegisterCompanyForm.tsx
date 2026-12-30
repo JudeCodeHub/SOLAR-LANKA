@@ -95,7 +95,7 @@ export function RegisterCompanyForm() {
 
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : "The request could not be completed. Please try again.");
       setSubmitting(false);
     }
   }

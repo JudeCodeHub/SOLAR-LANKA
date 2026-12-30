@@ -98,7 +98,7 @@ const FEATURES = [
     icon: MessageGlyph,
     image: pexelsUrl("8853536"),
     description:
-      "Every enquiry lands in one inbox. Draft, send, and revise quotations from the same place.",
+      "Every request lands in one inbox. Draft, send, and revise quotations from the same place.",
   },
   {
     id: "track",

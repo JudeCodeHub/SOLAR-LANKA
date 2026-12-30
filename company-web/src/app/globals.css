@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Screens with room for full-size controls. */
+@custom-variant tall (@media (min-height: 850px));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -227,4 +230,55 @@ html:has([data-hero])::-webkit-scrollbar {
 }
 .check-status-btn:hover::after {
   transform: skewX(-45deg) scale(1, 1);
+}
+
+@keyframes enquiry-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The page behind an open full-screen dialog must not scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Saving a quotation as PDF prints the document alone. */
+#print-root {
+  display: none;
+}
+
+@media print {
+  /* No page margin leaves the browser no room for its date and address lines. */
+  @page {
+    margin: 0;
+  }
+
+  body:has(> #print-root) {
+    background: white;
+  }
+
+  html:has(#print-root),
+  body:has(> #print-root) {
+    overflow: visible !important;
+    height: auto;
+    min-height: 0;
+  }
+
+  body:has(> #print-root) > :not(#print-root) {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block;
+    padding: 12mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  #print-root article {
+    overflow: visible;
+    box-shadow: none;
+  }
 }

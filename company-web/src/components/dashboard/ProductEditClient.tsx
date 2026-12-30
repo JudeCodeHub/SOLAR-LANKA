@@ -3,15 +3,18 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ProductForm } from "@/components/dashboard/ProductForm";
+import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { ApiError } from "@/lib/api/client";
 import { archiveProduct, getProduct, type Product } from "@/lib/api/products";
 import { getAuthToken } from "@/lib/auth-client";
 
 export function ProductEditClient({ productId }: { productId: string }) {
   const { company } = useDashboard();
+  const confirm = useConfirm();
   const [product, setProduct] = useState<Product | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -35,9 +38,12 @@ export function ProductEditClient({ productId }: { productId: string }) {
   }, [company, productId, reloadKey]);
 
   async function handleArchive() {
-    if (!company || !confirm("Archive this product? This cannot be undone.")) return;
+    if (!company) return;
+    const confirmed = await confirm({ title: "Archive this product?", message: "This action cannot be reversed.", action: "Archive" });
+    if (!confirmed) return;
     try {
       await archiveProduct(company.id, productId, getAuthToken());
+      toast.success("Product archived");
       setReloadKey((k) => k + 1);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not archive this product.");

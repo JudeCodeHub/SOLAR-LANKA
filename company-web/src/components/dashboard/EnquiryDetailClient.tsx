@@ -1,12 +1,17 @@
 "use client";
 
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
-import { EnquiryStatusBadge } from "@/components/dashboard/EnquiryStatusBadge";
+import { formatDate, suggestedSizeKwp } from "@/components/dashboard/enquiries/enquiry-format";
+import { useRefreshEnquiries } from "@/components/dashboard/enquiries/EnquiryInbox";
+import { CustomerAvatar } from "@/components/dashboard/enquiries/CustomerAvatar";
+import { InternalNotes } from "@/components/dashboard/enquiries/InternalNotes";
 import { QuotationSection } from "@/components/dashboard/QuotationSection";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { ApiError } from "@/lib/api/client";
 import {
   addEnquiryNote,
@@ -17,26 +22,13 @@ import {
   type EnquiryDetail,
   type EnquiryNote,
 } from "@/lib/api/enquiries";
+import { getCurrentQuotation, listQuotationRevisions } from "@/lib/api/quotations";
 import { getAuthToken } from "@/lib/auth-client";
-
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-const REQUIREMENT_LABELS: Record<string, string> = {
-  district: "District",
-  monthly_consumption_kwh: "Monthly usage (kWh)",
-  details: "Details",
-};
 
 export function EnquiryDetailClient({ deliveryId }: { deliveryId: string }) {
   const { company } = useDashboard();
+  const confirm = useConfirm();
+  const refreshList = useRefreshEnquiries();
   const [enquiry, setEnquiry] = useState<EnquiryDetail | null>(null);
   const [notes, setNotes] = useState<EnquiryNote[] | null>(null);
   const [noteBody, setNoteBody] = useState("");
@@ -54,43 +46,70 @@ export function EnquiryDetailClient({ deliveryId }: { deliveryId: string }) {
           readEnquiry(company!.id, deliveryId, getAuthToken()),
           listEnquiryNotes(company!.id, deliveryId, getAuthToken(), { limit: 50 }),
         ]);
+        if (detail.status === "submitted") {
+          // Best effort: a failure here must not stop the enquiry from showing.
+          const updated = await updateEnquiryProgress(company!.id, deliveryId, "viewed", getAuthToken()).catch(
+            () => null,
+          );
+          if (updated) detail.status = updated.status;
+        }
         if (cancelled) return;
         setEnquiry(detail);
         setNotes(notesPage.items);
+        refreshList();
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load this enquiry.");
+        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load this request.");
       }
     }
     void load();
     return () => {
       cancelled = true;
     };
-  }, [company, deliveryId, reloadKey]);
+  }, [company, deliveryId, reloadKey, refreshList]);
 
-  async function handleProgress(status: "viewed" | "responding") {
-    if (!company) return;
-    setBusy(true);
-    setError(null);
+  /** Working on the price moves the request to "In progress" without a separate click. */
+  async function handleQuotationStarted() {
+    if (!company || enquiry?.status === "responding") return;
     try {
-      await updateEnquiryProgress(company.id, deliveryId, status, getAuthToken());
-      setReloadKey((k) => k + 1);
+      await updateEnquiryProgress(company.id, deliveryId, "responding", getAuthToken());
+      setEnquiry((prev) => prev && { ...prev, status: "responding" });
+      refreshList();
+    } catch {
+      // The quotation can still be prepared; the enquiry simply stays under "New".
+    }
+  }
+
+  /** An issued quotation the customer has not answered can still be accepted, even behind a newer draft. */
+  async function hasOpenOffer(companyId: string) {
+    try {
+      const current = await getCurrentQuotation(companyId, deliveryId, getAuthToken());
+      const history = await listQuotationRevisions(companyId, deliveryId, current.quotationId, getAuthToken());
+      return history.items.some((revision) => revision.status === "sent");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update this enquiry.");
-    } finally {
-      setBusy(false);
+      if (err instanceof ApiError && err.status === 404) return false;
+      throw err;
     }
   }
 
   async function handleClose() {
     if (!company) return;
-    if (!confirm("Close this enquiry? This cannot be undone.")) return;
     setBusy(true);
     setError(null);
     try {
+      const openOffer = await hasOpenOffer(company.id);
+      const confirmed = await confirm({
+        title: "Close this request?",
+        message: openOffer
+          ? "The customer will no longer be able to accept the quotation. This action cannot be reversed."
+          : "This action cannot be reversed.",
+        action: "Close request",
+      });
+      if (!confirmed) return;
       await closeEnquiry(company.id, deliveryId, getAuthToken());
+      toast.success("Request closed");
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not close this enquiry.");
+      setError(err instanceof ApiError ? err.message : "Could not close this request.");
     } finally {
       setBusy(false);
     }
@@ -118,111 +137,96 @@ export function EnquiryDetailClient({ deliveryId }: { deliveryId: string }) {
 
   const active = enquiry.status !== "closed" && enquiry.status !== "cancelled";
 
+  const usage = enquiry.monthlyConsumptionKwh;
+  const size = suggestedSizeKwp(usage);
+  const customerName = enquiry.customerName ?? "Customer";
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <Link
-          href="/dashboard/enquiries"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to enquiries
-        </Link>
-        <EnquiryStatusBadge status={enquiry.status} />
-      </div>
+    <div className="flex flex-col gap-4 motion-safe:animate-[enquiry-in_0.25s_ease-out]">
+      <Link
+        href="/dashboard/requests"
+        className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 lg:hidden"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to requests
+      </Link>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      <section className="rounded-2xl border border-white bg-white/90 p-6">
-        <h2 className="text-base font-semibold text-gray-900">From the customer</h2>
-        <p className="mt-1 text-xs text-gray-500">
-          Written by the customer and not checked by the platform.
-        </p>
-        <dl className="mt-4 flex flex-col gap-3">
-          {Object.entries(enquiry.requirements).map(([key, value]) => (
-            <div key={key}>
-              <dt className="text-xs font-semibold text-gray-500">{REQUIREMENT_LABELS[key] ?? key}</dt>
-              <dd className="mt-0.5 whitespace-pre-line text-sm text-gray-900">{String(value)}</dd>
+      <div className="flex flex-col gap-10 rounded-2xl border border-white bg-white/90 p-6">
+        <section>
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <CustomerAvatar name={customerName} image={enquiry.customerImage} />
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold break-words text-gray-900">{customerName}</h2>
+                {enquiry.customerEmail && (
+                  <a href={`mailto:${enquiry.customerEmail}`} className="block w-fit text-sm break-all text-orange-700 hover:underline">
+                    {enquiry.customerEmail}
+                  </a>
+                )}
+              </div>
             </div>
-          ))}
-        </dl>
+            {active && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleClose}
+                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Close request
+                </button>
+              </div>
+            )}
+          </header>
 
-        {active && (
-          <div className="mt-5 flex flex-wrap gap-2">
-            {enquiry.status === "submitted" && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleProgress("viewed")}
-                className="rounded-full border border-amber-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-amber-50 disabled:opacity-50"
-              >
-                Mark as opened
-              </button>
-            )}
-            {enquiry.status !== "responding" && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleProgress("responding")}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                style={{ backgroundColor: "var(--brand-orange)" }}
-              >
-                Mark as preparing a response
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleClose}
-              className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          {enquiry.details && (
+            <blockquote
+              className="mt-5 border-l-4 py-1 pl-4 text-base break-words whitespace-pre-line text-gray-900"
+              style={{ borderColor: "var(--brand-orange)" }}
             >
-              Close this enquiry
-            </button>
-          </div>
-        )}
-      </section>
+              {enquiry.details}
+            </blockquote>
+          )}
 
-      <QuotationSection companyId={company.id} deliveryId={deliveryId} active={active} />
+          <dl className="mt-5 grid grid-cols-2 gap-y-4 border-t border-gray-200 pt-4 sm:grid-cols-4 sm:divide-x sm:divide-gray-200">
+            {[
+              ["District", enquiry.district],
+              ["Monthly usage", usage === null ? "Not provided" : `${usage} kWh`],
+              ["Estimated system size", size === null ? "Not available" : `${size} kWp`],
+              ["Received", formatDate(enquiry.createdAt)],
+            ].map(([term, value]) => (
+              <div key={term} className="flex flex-col-reverse sm:px-4 sm:first:pl-0">
+                <dt className="text-xs text-gray-500">{term}</dt>
+                <dd className="text-lg font-semibold tabular-nums text-gray-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-      <section className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/40 p-6">
-        <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4 text-amber-700" />
-          <h2 className="text-base font-semibold text-gray-900">Internal, your company only</h2>
-        </div>
-        <p className="mt-1 text-xs text-gray-600">
-          The customer never sees these and they are never part of a quotation.
-        </p>
-
-        <div className="mt-4 flex flex-col gap-3">
-          {notes?.length === 0 && <p className="text-sm text-gray-500">No notes yet.</p>}
-          {notes?.map((note) => (
-            <div key={note.id} className="rounded-xl border border-amber-200 bg-white p-3">
-              <p className="whitespace-pre-line text-sm text-gray-900">{note.body}</p>
-              <p className="mt-1.5 text-xs text-gray-500">{formatDateTime(note.createdAt)}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 flex flex-col gap-2">
-          <textarea
-            value={noteBody}
-            onChange={(e) => setNoteBody(e.target.value)}
-            maxLength={4000}
-            rows={3}
-            placeholder="Add an internal note..."
-            className="w-full rounded-xl border border-amber-200 bg-white p-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+        <div id="quotation" className="scroll-mt-4">
+          <QuotationSection
+            companyId={company.id}
+            companyName={company.name}
+            deliveryId={deliveryId}
+            district={enquiry.district}
+            customerName={enquiry.customerName}
+            suggestedKwp={size}
+          onStarted={handleQuotationStarted}
+            active={active}
           />
-          <button
-            type="button"
-            disabled={busy || !noteBody.trim()}
-            onClick={handleAddNote}
-            className="self-start rounded-full px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-            style={{ backgroundColor: "var(--brand-orange)" }}
-          >
-            Add note
-          </button>
         </div>
-      </section>
+
+        <InternalNotes
+          notes={notes ?? []}
+          draft={noteBody}
+          busy={busy}
+          canAdd={active}
+          onDraftChange={setNoteBody}
+          onAdd={handleAddNote}
+        />
+      </div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ const steps = [
     number: "3",
     title: "Go live",
     description:
-      "Your dashboard unlocks — publish your profile, list products, and start answering enquiries.",
+      "Your dashboard unlocks — publish your profile, list products, and start answering requests.",
   },
 ];
 

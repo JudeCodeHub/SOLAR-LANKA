@@ -8,21 +8,3 @@ export enum QuotationState {
   EXPIRED = 'expired',
   WITHDRAWN = 'withdrawn',
 }
-
-/** Check state eligibility; caller must separately verify company ownership. */
-export function canStartRevision(params: {
-  current: QuotationState;
-  validUntil: Date;
-  now: Date;
-  requestActive: boolean;
-  deliveryActive: boolean;
-  draftExists: boolean;
-}): boolean {
-  return (
-    params.current === QuotationState.SENT &&
-    params.now.getTime() < params.validUntil.getTime() &&
-    params.requestActive &&
-    params.deliveryActive &&
-    !params.draftExists
-  );
-}

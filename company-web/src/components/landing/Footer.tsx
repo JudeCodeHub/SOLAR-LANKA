@@ -31,7 +31,7 @@ export function Footer() {
             <Logo height={26} className="text-gray-900" />
             <p className="text-sm text-gray-500">
               The dashboard built for Sri Lanka&apos;s solar installation
-              companies — enquiries, quotes, and installations in one place.
+              companies — requests, quotes, and installations in one place.
             </p>
           </div>
 

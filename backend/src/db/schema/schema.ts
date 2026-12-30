@@ -730,6 +730,10 @@ export const quotationRevisions = pgTable(
     exclusions: text(),
     validityDays: integer('validity_days'),
     notes: text(),
+    advancePercent: numeric('advance_percent', {
+      precision: 5,
+      scale: 2,
+    }).default('50'),
     requestId: uuid('request_id').notNull(),
   },
   (table) => [
@@ -1885,6 +1889,35 @@ export const promotions = pgTable(
     check(
       'ck_promotions_window',
       sql`starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at`,
+    ),
+  ],
+);
+
+/** Money a company records as received against an accepted quotation. */
+export const quotationPayments = pgTable(
+  'quotation_payments',
+  {
+    id: uuid().primaryKey().notNull(),
+    revisionId: uuid('revision_id').notNull(),
+    amount: numeric({ precision: 18, scale: 2 }).notNull(),
+    paidOn: date('paid_on', { mode: 'string' }).notNull(),
+    method: varchar({ length: 16 }).notNull(),
+    reference: varchar({ length: 100 }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('ix_quotation_payments_revision').on(table.revisionId),
+    foreignKey({
+      columns: [table.revisionId],
+      foreignColumns: [quotationRevisions.id],
+      name: 'fk_quotation_payments_revision',
+    }).onDelete('restrict'),
+    check('ck_quotation_payments_amount', sql`amount > 0`),
+    check(
+      'ck_quotation_payments_method',
+      sql`method IN ('cash', 'bank_transfer', 'cheque')`,
     ),
   ],
 );

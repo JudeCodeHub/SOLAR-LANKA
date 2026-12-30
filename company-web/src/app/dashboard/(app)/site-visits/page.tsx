@@ -62,11 +62,11 @@ function ProposeForm({
     setError(null);
     const filled = times.filter((t) => t.trim());
     if (filled.length === 0) {
-      setError("Add at least one proposed time.");
+      setError("Enter at least one proposed time.");
       return;
     }
     if (!technicianId) {
-      setError("Choose a technician.");
+      setError("Select a technician.");
       return;
     }
     const slots: SlotInput[] = filled.map((value) => {
@@ -137,7 +137,7 @@ function ProposeForm({
         className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
       >
         <option value="" disabled>
-          Choose a technician
+          Select a technician
         </option>
         {technicians.map((t) => (
           <option key={t.userId} value={t.userId}>
@@ -187,7 +187,7 @@ function VisitCard({
   async function handleConfirm() {
     setError(null);
     if (!slotId || !technicianId) {
-      setError("Pick a time and a technician.");
+      setError("Select a time and a technician.");
       return;
     }
     setBusy(true);
@@ -270,7 +270,7 @@ function VisitCard({
             className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
           >
             <option value="" disabled>
-              Choose a technician
+              Select a technician
             </option>
             {technicians.map((t) => (
               <option key={t.userId} value={t.userId}>
@@ -316,7 +316,7 @@ function VisitCard({
 
       {visit.status === "alternatives_offered" && (
         <div className="mt-3 flex flex-col gap-2">
-          <p className="text-xs font-medium text-gray-600">Waiting for the customer to pick one of:</p>
+          <p className="text-xs font-medium text-gray-600">Awaiting customer selection:</p>
           {proposedSlots.map((slot) => (
             <p key={slot.id} className="text-sm text-gray-700">
               {formatDateTime(slot.startsAt)} &ndash; {formatDateTime(slot.endsAt)}
@@ -383,9 +383,9 @@ export default function SiteVisitsPage() {
           <CalendarClock className="h-7 w-7" style={{ color: "var(--brand-orange)" }} />
         </div>
         <div>
-          <h1 className="mb-1.5 text-xl font-semibold text-gray-900">No site visits yet</h1>
+          <h1 className="mb-1.5 text-xl font-semibold text-gray-900">No site visit requests</h1>
           <p className="mx-auto max-w-md text-sm text-gray-600">
-            Once a customer accepts an offer and requests a visit, it will show up here.
+            Requests submitted after quotation acceptance are listed here.
           </p>
         </div>
       </div>

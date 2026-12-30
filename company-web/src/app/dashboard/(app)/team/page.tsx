@@ -2,8 +2,10 @@
 
 import { Check, Copy, Users } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { ApiError } from "@/lib/api/client";
 import {
   createTeamInvite,
@@ -51,7 +53,7 @@ function NewInviteReveal({ invite }: { invite: NewInvite }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
       <p className="text-xs font-medium text-amber-800">
-        Share this code with the technician. It expires {formatDate(invite.expiresAt)} and only works once.
+        Provide this code to the technician. Single use. Expires {formatDate(invite.expiresAt)}.
       </p>
       <div className="flex items-center gap-2">
         <code className="rounded-lg bg-white px-3 py-2 font-mono text-sm tracking-wider text-gray-900">
@@ -72,6 +74,7 @@ function NewInviteReveal({ invite }: { invite: NewInvite }) {
 
 export default function TeamPage() {
   const { company } = useDashboard();
+  const confirm = useConfirm();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,11 +125,14 @@ export default function TeamPage() {
 
   async function handleRevoke(inviteId: string) {
     if (!company) return;
+    const confirmed = await confirm({ title: "Revoke this invite?", message: "The invite code will stop working.", action: "Revoke" });
+    if (!confirmed) return;
     try {
       await revokeTeamInvite(company.id, inviteId, getAuthToken());
+      toast.success("Invite revoked");
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not revoke that invite.");
+      setError(err instanceof ApiError ? err.message : "Could not revoke the invite.");
     }
   }
 
@@ -145,7 +151,7 @@ export default function TeamPage() {
           <div>
             <p className="text-sm font-semibold text-gray-900">Invite a technician</p>
             <p className="mt-1 text-xs text-gray-500">
-              Generates a one-time code, valid for 7 days, that signs the account in as a technician on your team.
+              Single use. Valid for 7 days.
             </p>
           </div>
           <button
@@ -201,9 +207,9 @@ export default function TeamPage() {
             <Users className="h-7 w-7" style={{ color: "var(--brand-orange)" }} />
           </div>
           <div>
-            <h2 className="mb-1.5 text-lg font-semibold text-gray-900">No team members yet</h2>
+            <h2 className="mb-1.5 text-lg font-semibold text-gray-900">No team members registered</h2>
             <p className="mx-auto max-w-md text-sm text-gray-600">
-              Generate an invite code above and share it with your first technician.
+              Generate an invite code to register a technician.
             </p>
           </div>
         </div>
@@ -216,7 +222,7 @@ export default function TeamPage() {
             >
               <div>
                 <p className="text-sm font-semibold text-gray-900">{memberLabel(member)}</p>
-                <p className="mt-1 text-xs text-gray-500">On the team since {formatDate(member.createdAt)}</p>
+                <p className="mt-1 text-xs text-gray-500">Member since {formatDate(member.createdAt)}</p>
               </div>
               <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
                 {ROLE_LABELS[member.role]}
