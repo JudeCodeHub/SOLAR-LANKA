@@ -9,6 +9,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The server answers `{ error: { message, issues } }`. A validation failure is
+ * described by its first issue, which is more exact than the general message.
+ */
+function errorMessage(body: unknown): string | undefined {
+  const { error } = (body ?? {}) as { error?: { message?: string; issues?: { message?: string }[] } };
+  return error?.issues?.[0]?.message ?? error?.message;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: {
@@ -31,9 +40,7 @@ export async function apiFetch<T>(
     let message = res.statusText;
     if (contentType.includes("application/json")) {
       const body = await res.json().catch(() => null);
-      if (body && typeof body === "object" && "message" in body) {
-        message = String((body as { message: unknown }).message);
-      }
+      message = errorMessage(body) ?? message;
     } else if (!contentType.includes("text/html")) {
       message = (await res.text().catch(() => "")) || res.statusText;
     }
@@ -73,9 +80,7 @@ export async function apiUpload<T>(
     let message = res.statusText;
     if (contentType.includes("application/json")) {
       const body = await res.json().catch(() => null);
-      if (body && typeof body === "object" && "message" in body) {
-        message = String((body as { message: unknown }).message);
-      }
+      message = errorMessage(body) ?? message;
     }
     throw new ApiError(res.status, message);
   }

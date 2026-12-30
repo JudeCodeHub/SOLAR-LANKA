@@ -11,6 +11,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  StreamableFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -30,6 +31,7 @@ import type { PaginationParams } from '../common/pagination.js';
 import { Action, Scope } from '../permissions/permissions.js';
 import {
   InternalNoteCreateSchema,
+  SubmissionReturnSchema,
   MilestoneScheduleUpdateSchema,
   MilestoneTransitionSchema,
 } from './installations.schemas.js';
@@ -37,14 +39,53 @@ import type {
   InternalNoteCreate,
   MilestoneScheduleUpdate,
   MilestoneTransition,
+  SubmissionReturn,
 } from './installations.schemas.js';
+import { InstallationSubmissionsService } from './installation-submissions.service.js';
 import { InstallationsService } from './installations.service.js';
 
 /** Ported from the FastAPI backend's `app/api/routes/installations.py` (`company_router`). */
 @Controller('companies/:companyId/installations')
 @UseGuards(RequireLocalUserGuard, CompanyPermissionGuard)
 export class CompanyInstallationsController {
-  constructor(private readonly installations: InstallationsService) {}
+  constructor(
+    private readonly installations: InstallationsService,
+    private readonly submissions: InstallationSubmissionsService,
+  ) {}
+
+  @Post(':installationId/submissions/:submissionId/approve')
+  @Header('Cache-Control', 'no-store')
+  @RequireCompanyPermission(Action.INSTALLATION_UPDATE, Scope.COMPANY)
+  async approveSubmission(
+    @Param('installationId') installationId: string,
+    @Param('submissionId') submissionId: string,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.submissions.approve(
+      installationId,
+      submissionId,
+      membership.companyId,
+      membership.userId,
+    );
+  }
+
+  @Post(':installationId/submissions/:submissionId/return')
+  @Header('Cache-Control', 'no-store')
+  @RequireCompanyPermission(Action.INSTALLATION_UPDATE, Scope.COMPANY)
+  async returnSubmission(
+    @Param('installationId') installationId: string,
+    @Param('submissionId') submissionId: string,
+    @Body({ schema: SubmissionReturnSchema }) body: SubmissionReturn,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.submissions.giveBack(
+      installationId,
+      submissionId,
+      membership.companyId,
+      membership.userId,
+      body.reason,
+    );
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -182,6 +223,7 @@ export class CompanyInstallationsController {
       'Content-Disposition': `attachment; filename="evidence.${result.extension}"`,
       'Content-Type': result.mimeType,
     });
-    return result.content;
+    // A bare Buffer would be sent as JSON.
+    return new StreamableFile(result.content);
   }
 }

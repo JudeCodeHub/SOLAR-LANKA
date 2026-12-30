@@ -73,6 +73,8 @@ export type ProductUpdateInput = Partial<{
   currency: string | null;
   isDemoPrice: boolean;
   companyClaim: string | null;
+  panel: Partial<PanelSpec>;
+  inverter: Partial<InverterSpec>;
 }>;
 
 function base(companyId: string) {
@@ -117,4 +119,8 @@ export function archiveProduct(companyId: string, productId: string, token: stri
     method: "POST",
     token,
   });
+}
+
+export function deleteProduct(companyId: string, productId: string, token: string | null) {
+  return apiFetch<void>(`${base(companyId)}/${productId}`, { method: "DELETE", token });
 }

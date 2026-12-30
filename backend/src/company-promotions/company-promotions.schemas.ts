@@ -1,52 +1,38 @@
 import { z } from 'zod';
 
 const Title = z.string().trim().min(1).max(255);
+const Picture = z.string().trim().url().max(2000);
+const EndDate = z.coerce.date().refine((date) => date.getTime() > Date.now(), {
+  message: 'The end date must be today or later.',
+});
 
 export const PromotionCreateSchema = z
   .object({
     title: Title,
     description: z.string().trim().max(2000).nullable().optional(),
-    imageUrl: z.string().trim().max(2000).nullable().optional(),
+    imageUrl: Picture,
+    /** Left empty, the offer starts immediately. */
     startsAt: z.coerce.date().nullable().optional(),
-    endsAt: z.coerce.date().nullable().optional(),
+    endsAt: EndDate,
   })
-  .strict()
-  .superRefine((body, ctx) => {
-    if (body.startsAt && body.endsAt && body.endsAt <= body.startsAt) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'endsAt must be after startsAt',
-        path: ['endsAt'],
-      });
-    }
-  });
+  .strict();
 export type PromotionCreate = z.infer<typeof PromotionCreateSchema>;
 
 export const PromotionUpdateSchema = z
   .object({
     title: Title.optional(),
     description: z.string().trim().max(2000).nullable().optional(),
-    imageUrl: z.string().trim().max(2000).nullable().optional(),
-    startsAt: z.coerce.date().nullable().optional(),
-    endsAt: z.coerce.date().nullable().optional(),
+    imageUrl: Picture.optional(),
+    startsAt: z.coerce.date().optional(),
+    endsAt: EndDate.optional(),
   })
   .strict()
-  .superRefine((body, ctx) => {
-    if (Object.keys(body).length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Supply at least one field to update',
-      });
-    }
-    if (body.startsAt && body.endsAt && body.endsAt <= body.startsAt) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'endsAt must be after startsAt',
-        path: ['endsAt'],
-      });
-    }
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'Supply at least one field to update',
   });
 export type PromotionUpdate = z.infer<typeof PromotionUpdateSchema>;
+
+export type PromotionStatus = 'live' | 'scheduled' | 'ended' | 'archived';
 
 export interface PromotionView {
   id: string;
@@ -57,4 +43,5 @@ export interface PromotionView {
   endsAt: string | null;
   isArchived: boolean;
   createdAt: string;
+  status: PromotionStatus;
 }

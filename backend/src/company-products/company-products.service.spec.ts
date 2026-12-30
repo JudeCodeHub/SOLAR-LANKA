@@ -8,8 +8,17 @@ import { getDrizzleToken } from '@nestjs/drizzle';
 import { eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import { DatabaseModule } from '../database/database.module.js';
-import { companies, inverters, panels, products } from '../db/schema/index.js';
+import {
+  appUsers,
+  companies,
+  favourites,
+  inverters,
+  mediaAssets,
+  panels,
+  products,
+} from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { CompanyProductsService } from './company-products.service.js';
 
@@ -28,6 +37,7 @@ describe('CompanyProductsService', () => {
   const unapprovedCompanyId = randomUUID();
   const otherCompanyId = randomUUID();
   let panelId: string;
+  const userId = randomUUID();
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -37,9 +47,20 @@ describe('CompanyProductsService', () => {
     service = moduleRef.get(CompanyProductsService);
     db = moduleRef.get(getDrizzleToken());
 
+    await db
+      .insert(appUsers)
+      .values({ id: userId, clerkSubject: `test-products-${userId}` });
     await db.insert(companies).values([
-      { id: companyId, name: 'Products Test Co', publicationStatus: 'approved' },
-      { id: unapprovedCompanyId, name: 'Pending Co', publicationStatus: 'pending' },
+      {
+        id: companyId,
+        name: 'Products Test Co',
+        publicationStatus: 'approved',
+      },
+      {
+        id: unapprovedCompanyId,
+        name: 'Pending Co',
+        publicationStatus: 'pending',
+      },
       { id: otherCompanyId, name: 'Other Co', publicationStatus: 'approved' },
     ]);
   });
@@ -55,6 +76,8 @@ describe('CompanyProductsService', () => {
       await db.delete(inverters).where(eq(inverters.productId, ids[0]!));
     }
     await db.delete(products).where(eq(products.ownerCompanyId, companyId));
+    await db.delete(mediaAssets).where(eq(mediaAssets.ownerUserId, userId));
+    await db.delete(appUsers).where(eq(appUsers.id, userId));
     await db.delete(companies).where(eq(companies.id, companyId));
     await db.delete(companies).where(eq(companies.id, unapprovedCompanyId));
     await db.delete(companies).where(eq(companies.id, otherCompanyId));
@@ -95,7 +118,10 @@ describe('CompanyProductsService', () => {
   });
 
   it('returns the specs again via list, not just on create', async () => {
-    const page = await service.listOwnProducts(companyId, { limit: 20, offset: 0 });
+    const page = await service.listOwnProducts(companyId, {
+      limit: 20,
+      offset: 0,
+    });
     const entry = page.items.find((p) => p.id === panelId);
     expect(entry).toMatchObject({ panel: { wattageW: '450.000' } });
   });
@@ -119,6 +145,87 @@ describe('CompanyProductsService', () => {
       indicativePrice: '90000.00',
       panel: { wattageW: '450.000' },
     });
+  });
+
+  it('corrects specifications after the product was saved', async () => {
+    const updated = await service.updateProduct(companyId, panelId, {
+      panel: { wattageW: '460.000', cellType: null },
+    } as never);
+    expect(updated).toMatchObject({
+      panel: { wattageW: '460.000', cellType: null },
+    });
+  });
+
+  it('refuses inverter specifications for a panel', async () => {
+    await expect(
+      service.updateProduct(companyId, panelId, {
+        inverter: { capacityKw: '5.000' },
+      } as never),
+    ).rejects.toMatchObject({
+      issues: [{ message: 'Inverter specifications do not apply to a panel.' }],
+    });
+  });
+
+  it('forgets a photo that was removed, including its upload record', async () => {
+    const photo = (name: string) => ({
+      id: randomUUID(),
+      provider: 'imagekit',
+      providerFileId: randomUUID(),
+      ownerUserId: userId,
+      category: 'product_image',
+      parentKind: 'product',
+      parentId: panelId,
+      visibility: 'public',
+      publicUrl: `https://ik.example.test/${name}.jpg?updatedAt=1`,
+    });
+    await db.insert(mediaAssets).values([photo('kept'), photo('removed')]);
+
+    const updated = await service.updateProduct(companyId, panelId, {
+      // Older links were stored without the version the image service appends.
+      imageUrls: ['https://ik.example.test/kept.jpg'],
+    } as never);
+
+    expect(updated.media.map((m) => m.url)).toEqual([
+      'https://ik.example.test/kept.jpg?updatedAt=1',
+    ]);
+  });
+
+  const listed = (model: string) =>
+    service.createProduct(companyId, {
+      kind: 'panel',
+      brand: 'Acme',
+      model,
+      isDemoPrice: false,
+      panel: { wattageW: '450.000' },
+    } as never);
+
+  it('deletes a product that nothing refers to', async () => {
+    const { id } = await listed('Unused');
+    await service.deleteProduct(companyId, id);
+    await expect(service.getOwnProduct(companyId, id)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('keeps a product that is in use, with its specifications', async () => {
+    const { id } = await listed('Saved by a customer');
+    await db.insert(favourites).values({ userId, productId: id });
+
+    await expect(service.deleteProduct(companyId, id)).rejects.toThrow(
+      BusinessConflict,
+    );
+    expect(await service.getOwnProduct(companyId, id)).toMatchObject({
+      panel: { wattageW: '450.000' },
+    });
+
+    await db.delete(favourites).where(eq(favourites.productId, id));
+    await service.deleteProduct(companyId, id);
+  });
+
+  it("refuses to delete another company's product", async () => {
+    await expect(
+      service.deleteProduct(otherCompanyId, panelId),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('archives a product', async () => {

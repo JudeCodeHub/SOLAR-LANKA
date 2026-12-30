@@ -14,6 +14,7 @@ export enum Visibility {
 export enum AssetCategory {
   PRODUCT_IMAGE = 'product_image',
   COMPANY_LOGO = 'company_logo',
+  PROMOTION_IMAGE = 'promotion_image',
   INSTALLATION_GALLERY = 'installation_gallery',
   PRODUCT_DATASHEET = 'product_datasheet',
   COMPANY_CREDENTIAL_DOCUMENT = 'company_credential_document',
@@ -49,6 +50,12 @@ export const POLICIES: Readonly<Record<AssetCategory, AssetPolicy>> = {
     parentKind: ParentKind.COMPANY,
     visibility: Visibility.PUBLIC,
     maxBytes: 4 * MIB,
+    mimeTypes: IMAGE_TYPES,
+  },
+  [AssetCategory.PROMOTION_IMAGE]: {
+    parentKind: ParentKind.COMPANY,
+    visibility: Visibility.PUBLIC,
+    maxBytes: 5 * MIB,
     mimeTypes: IMAGE_TYPES,
   },
   [AssetCategory.INSTALLATION_GALLERY]: {

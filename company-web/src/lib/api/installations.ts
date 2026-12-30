@@ -1,4 +1,4 @@
-import { apiFetch, apiUpload } from "./client";
+import { apiBlob, apiFetch, apiUpload } from "./client";
 import type { Page } from "./enquiries";
 
 export type MilestoneKind =
@@ -12,18 +12,6 @@ export type MilestoneKind =
   | "customer_handover";
 
 export type MilestoneStatus = "pending" | "in_progress" | "completed";
-
-/** Mirrors the backend's REQUIRED_EVIDENCE map (installation-milestones.ts) — display only. */
-export const MILESTONE_SEQUENCE: MilestoneKind[] = [
-  "site_survey",
-  "system_design",
-  "permits_and_approvals",
-  "equipment_delivery",
-  "installation_work",
-  "inspection_and_testing",
-  "commissioning",
-  "customer_handover",
-];
 
 export const MILESTONE_LABELS: Record<MilestoneKind, string> = {
   site_survey: "Site survey",
@@ -47,12 +35,25 @@ export const MILESTONE_REQUIRED_EVIDENCE: Record<MilestoneKind, { kind: string; 
   customer_handover: { kind: "handover_acknowledgement", label: "Handover acknowledgement" },
 };
 
-export type InstallationListItem = {
+export type JobStatus = "not_started" | "in_progress" | "delayed" | "completed";
+
+/** Whose installation it is, where, and how large. */
+export type Job = {
+  customerName: string | null;
+  district: string | null;
+  capacityKwp: string | null;
+};
+
+export type InstallationListItem = Job & {
   id: string;
   acceptedRevisionId: string;
   createdAt: string;
+  status: JobStatus;
+  currentKind: MilestoneKind | null;
   completedMilestones: number;
   totalMilestones: number;
+  awaitingReview: boolean;
+  delay: { reason: string | null; delayUntil: string | null; nextAction: string | null } | null;
 };
 
 export type Milestone = {
@@ -75,20 +76,26 @@ export type MilestoneEvent = {
   createdAt: string;
 };
 
-export type InstallationDetail = {
+/** Proof a technician has sent for a step. */
+export type Submission = {
+  id: string;
+  milestoneId: string;
+  status: "waiting" | "approved" | "returned";
+  note: string | null;
+  assetIds: string[];
+  returnReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  submittedByName: string | null;
+};
+
+export type InstallationDetail = Job & {
   id: string;
   acceptedRevisionId: string;
   createdAt: string;
   milestones: Milestone[];
   history: MilestoneEvent[];
-};
-
-export type InstallationNote = {
-  id: string;
-  installationId: string;
-  actorId: string;
-  body: string;
-  createdAt: string;
+  submissions: Submission[];
 };
 
 function base(companyId: string) {
@@ -153,19 +160,36 @@ export function uploadEvidence(
   return apiUpload<{ id: string }>(`${base(companyId)}/${installationId}/evidence`, { file, token });
 }
 
-export function listInstallationNotes(companyId: string, installationId: string, token: string | null) {
-  return apiFetch<InstallationNote[]>(`${base(companyId)}/${installationId}/internal-notes`, { token });
+export function downloadEvidence(companyId: string, installationId: string, assetId: string, token: string | null) {
+  return apiBlob(`${base(companyId)}/${installationId}/evidence/${assetId}`, token);
 }
 
-export function addInstallationNote(
-  companyId: string,
-  installationId: string,
-  body: string,
-  token: string | null,
-) {
-  return apiFetch<InstallationNote>(`${base(companyId)}/${installationId}/internal-notes`, {
-    method: "POST",
-    body: { body },
-    token,
-  });
+export type Technician = { userId: string; name: string | null; email: string | null };
+
+export function listTechnicians(companyId: string, token: string | null) {
+  return apiFetch<Technician[]>(`/companies/${companyId}/technicians`, { token });
+}
+
+export function listAssignments(companyId: string, installationId: string, token: string | null) {
+  return apiFetch<{ id: string; technicianId: string; isSupervisor: boolean }[]>(`${base(companyId)}/${installationId}/assignments`, { token });
+}
+
+export function assignTechnician(companyId: string, installationId: string, userId: string, token: string | null) {
+  return apiFetch(`${base(companyId)}/${installationId}/assignments`, { method: "POST", token, body: { userId } });
+}
+
+export function unassignTechnician(companyId: string, installationId: string, technicianId: string, token: string | null) {
+  return apiFetch<void>(`${base(companyId)}/${installationId}/assignments/${technicianId}`, { method: "DELETE", token });
+}
+
+export function approveSubmission(companyId: string, installationId: string, submissionId: string, token: string | null) {
+  return apiFetch(`${base(companyId)}/${installationId}/submissions/${submissionId}/approve`, { method: "POST", token });
+}
+
+export function returnSubmission(companyId: string, installationId: string, submissionId: string, reason: string, token: string | null) {
+  return apiFetch(`${base(companyId)}/${installationId}/submissions/${submissionId}/return`, { method: "POST", token, body: { reason } });
+}
+
+export function makeSupervisor(companyId: string, installationId: string, technicianId: string, token: string | null) {
+  return apiFetch<void>(`${base(companyId)}/${installationId}/assignments/${technicianId}/supervisor`, { method: "PUT", token });
 }

@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import {
   quotationPayments,
   quotationRevisions,
@@ -54,7 +51,7 @@ export class CompanyPaymentsService {
         new Decimal(0),
       );
       if (paid.add(body.amount).gt(revision.total!)) {
-        throw new ConflictException('The payment is more than the amount due.');
+        throw new BusinessConflict('The payment is more than the amount due.');
       }
       const id = randomUUID();
       await tx.insert(quotationPayments).values({

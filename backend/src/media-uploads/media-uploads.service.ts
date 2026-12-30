@@ -174,6 +174,8 @@ export class MediaUploadsService {
       category: body.category,
       parentId: body.parentId,
       visibility: policy.visibility,
+      // The stored address, which the browser's own copy may not match exactly.
+      url: details.url,
     };
   }
 }

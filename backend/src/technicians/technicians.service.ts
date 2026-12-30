@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { AuditAction, recordAudit } from '../common/audit.js';
@@ -16,6 +16,7 @@ import {
   companyMemberships,
   installationAssignments,
   installationMilestones,
+  installationSubmissions,
   installations,
   quotationRequests,
   quotationRevisions,
@@ -135,6 +136,35 @@ export class TechniciansService {
     });
   }
 
+  /** A job has one supervisor, so choosing one replaces the last. */
+  async makeSupervisor(
+    installationId: string,
+    technicianId: string,
+    companyId: string,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await installationForScope(tx, installationId, {
+        companyId,
+        lock: true,
+      });
+      await eligibleTechnician(tx, companyId, technicianId);
+      const onJob = eq(installationAssignments.installationId, installationId);
+      await tx
+        .update(installationAssignments)
+        .set({ isSupervisor: false })
+        .where(onJob);
+      const chosen = await tx
+        .update(installationAssignments)
+        .set({ isSupervisor: true })
+        .where(
+          and(onJob, eq(installationAssignments.technicianId, technicianId)),
+        )
+        .returning({ id: installationAssignments.id });
+      // Thrown inside the transaction, so the previous supervisor is kept.
+      if (chosen.length === 0) throw new NotFoundException();
+    });
+  }
+
   async unassignTechnician(
     installationId: string,
     technicianId: string,
@@ -183,6 +213,7 @@ export class TechniciansService {
         installation: installations,
         companyId: requestDeliveries.companyId,
         requirements: quotationRequests.requirements,
+        isSupervisor: installationAssignments.isSupervisor,
       })
       .from(installations)
       .innerJoin(
@@ -245,8 +276,27 @@ export class TechniciansService {
     if (rows.length === 0) throw new NotFoundException();
     const [row] = rows;
     const steps = await this.steps(row!.installation.id);
+    // The latest proof sent for each step, so a return reason reaches the sender.
+    const sent = await this.db
+      .select({
+        milestoneId: installationSubmissions.milestoneId,
+        status: installationSubmissions.status,
+        returnReason: installationSubmissions.returnReason,
+      })
+      .from(installationSubmissions)
+      .where(
+        inArray(
+          installationSubmissions.milestoneId,
+          steps.map((step) => step.id),
+        ),
+      )
+      .orderBy(asc(installationSubmissions.createdAt));
+    const latest = new Map(
+      sent.map(({ milestoneId, ...rest }) => [milestoneId, rest]),
+    );
     return {
       id: row!.installation.id,
+      isSupervisor: row!.isSupervisor,
       companyId: row!.companyId,
       district: district(row!.requirements),
       createdAt: row!.installation.createdAt,
@@ -254,6 +304,8 @@ export class TechniciansService {
         .length,
       totalSteps: steps.length,
       steps: steps.map((step) => ({
+        id: step.id,
+        submission: latest.get(step.id) ?? null,
         position: step.position,
         kind: step.kind,
         status: step.status,

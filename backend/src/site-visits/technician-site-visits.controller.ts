@@ -9,6 +9,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  StreamableFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -107,6 +108,7 @@ export class TechnicianSiteVisitsController {
       'Content-Disposition': `attachment; filename="visit-photo.${result.extension}"`,
       'Content-Type': result.mimeType,
     });
-    return result.content;
+    // A bare Buffer would be sent as JSON.
+    return new StreamableFile(result.content);
   }
 }

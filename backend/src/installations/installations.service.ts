@@ -10,17 +10,26 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
+import { ValidationException } from '../common/errors/validation.exception.js';
 import { AssetCategory, Visibility } from '../common/media-policy.js';
 import type { PaginationParams } from '../common/pagination.js';
 import { pageResponse } from '../common/pagination.js';
 import { LocalPrivateStorage } from '../common/private-storage.js';
 import {
+  appUsers,
   installationInternalNotes,
   installationMilestoneEvents,
   installationMilestones,
+  installationSubmissions,
   installations,
   mediaAssets,
   outboxEvents,
+  quotationRequests,
+  quotationRevisions,
+  quotations,
+  requestDeliveries,
+  user,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import {
@@ -29,6 +38,7 @@ import {
   MilestoneStatus,
   REQUIRED_EVIDENCE,
 } from './installation-milestones.js';
+import { summarise } from './installation-summary.js';
 import { installationForScope, scopeQuery } from './installation-scope.js';
 import type { Installation, Tx } from './installation-scope.js';
 import type {
@@ -40,7 +50,7 @@ type InstallationMilestoneRow = typeof installationMilestones.$inferSelect;
 
 const EVIDENCE_CATEGORY = AssetCategory.INSTALLATION_EVIDENCE;
 
-function milestoneOutboxEvent(
+export function milestoneOutboxEvent(
   event: { id: string; milestoneId: string },
   installationId: string,
 ) {
@@ -82,28 +92,12 @@ export class InstallationsService {
       .limit(params.limit)
       .offset(params.offset);
 
-    const milestoneTotals = rows.length
-      ? await this.db
-          .select({
-            installationId: installationMilestones.installationId,
-            completed: sql<number>`count(*) filter (where ${installationMilestones.status} = ${MilestoneStatus.COMPLETED})`,
-            total: sql<number>`count(*)`,
-          })
-          .from(installationMilestones)
-          .where(
-            inArray(
-              installationMilestones.installationId,
-              rows.map((row) => row.id),
-            ),
-          )
-          .groupBy(installationMilestones.installationId)
-      : [];
-    const totals = new Map(
-      milestoneTotals.map((row) => [
-        row.installationId,
-        { completed: Number(row.completed), total: Number(row.total) },
-      ]),
-    );
+    const installationIds = rows.map((row) => row.id);
+    const [summaries, jobs, waiting] = await Promise.all([
+      this.summaries(installationIds),
+      this.jobs(installationIds),
+      params.companyId ? this.waitingReview(installationIds) : null,
+    ]);
 
     return pageResponse(
       params,
@@ -112,9 +106,134 @@ export class InstallationsService {
         id: row.id,
         acceptedRevisionId: row.acceptedRevisionId,
         createdAt: row.createdAt,
-        completedMilestones: totals.get(row.id)?.completed ?? 0,
-        totalMilestones: totals.get(row.id)?.total ?? 0,
+        ...jobs.get(row.id)!,
+        ...summaries.get(row.id)!,
+        ...(waiting && { awaitingReview: waiting.has(row.id) }),
       })),
+    );
+  }
+
+  private async summaries(installationIds: string[]) {
+    const steps = installationIds.length
+      ? await this.db
+          .select()
+          .from(installationMilestones)
+          .where(
+            inArray(installationMilestones.installationId, installationIds),
+          )
+      : [];
+    const events = steps.length
+      ? await this.db
+          .select()
+          .from(installationMilestoneEvents)
+          .where(
+            inArray(
+              installationMilestoneEvents.milestoneId,
+              steps.map((step) => step.id),
+            ),
+          )
+          .orderBy(
+            asc(installationMilestoneEvents.createdAt),
+            asc(installationMilestoneEvents.id),
+          )
+      : [];
+    return new Map(
+      installationIds.map((id) => [
+        id,
+        summarise(
+          steps.filter((step) => step.installationId === id),
+          events,
+        ),
+      ]),
+    );
+  }
+
+  private async waitingReview(installationIds: string[]) {
+    const rows = await this.db
+      .select({ id: installationMilestones.installationId })
+      .from(installationSubmissions)
+      .innerJoin(
+        installationMilestones,
+        eq(installationSubmissions.milestoneId, installationMilestones.id),
+      )
+      .where(
+        and(
+          inArray(installationMilestones.installationId, installationIds),
+          eq(installationSubmissions.status, 'waiting'),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /** Proof sent by technicians. Company side only: customers never see it. */
+  private async submissions(installationId: string) {
+    return this.db
+      .select({
+        id: installationSubmissions.id,
+        milestoneId: installationSubmissions.milestoneId,
+        status: installationSubmissions.status,
+        note: installationSubmissions.note,
+        assetIds: installationSubmissions.assetIds,
+        returnReason: installationSubmissions.returnReason,
+        reviewedAt: installationSubmissions.reviewedAt,
+        createdAt: installationSubmissions.createdAt,
+        submittedByName: user.name,
+      })
+      .from(installationSubmissions)
+      .innerJoin(
+        installationMilestones,
+        eq(installationSubmissions.milestoneId, installationMilestones.id),
+      )
+      .innerJoin(appUsers, eq(appUsers.id, installationSubmissions.submittedBy))
+      .leftJoin(user, eq(user.id, appUsers.clerkSubject))
+      .where(eq(installationMilestones.installationId, installationId))
+      .orderBy(
+        asc(installationSubmissions.createdAt),
+        asc(installationSubmissions.id),
+      );
+  }
+
+  /** Whose installation each one is, where, and how large. */
+  private async jobs(installationIds: string[]) {
+    const rows = installationIds.length
+      ? await this.db
+          .select({
+            id: installations.id,
+            customerName: user.name,
+            requirements: quotationRequests.requirements,
+            capacityKwp: quotationRevisions.capacityKwp,
+          })
+          .from(installations)
+          .innerJoin(
+            quotationRevisions,
+            eq(installations.acceptedRevisionId, quotationRevisions.id),
+          )
+          .innerJoin(
+            quotations,
+            eq(quotationRevisions.quotationId, quotations.id),
+          )
+          .innerJoin(
+            requestDeliveries,
+            eq(quotations.deliveryId, requestDeliveries.id),
+          )
+          .innerJoin(
+            quotationRequests,
+            eq(requestDeliveries.requestId, quotationRequests.id),
+          )
+          .leftJoin(appUsers, eq(appUsers.id, quotationRequests.customerId))
+          .leftJoin(user, eq(user.id, appUsers.clerkSubject))
+          .where(inArray(installations.id, installationIds))
+      : [];
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          customerName: row.customerName ?? null,
+          district:
+            (row.requirements as { district?: string }).district ?? null,
+          capacityKwp: row.capacityKwp,
+        },
+      ]),
     );
   }
 
@@ -192,7 +311,12 @@ export class InstallationsService {
     const installation = await installationForScope(this.db, installationId, {
       companyId,
     });
-    return this.progress(installation);
+    const jobs = await this.jobs([installation.id]);
+    return {
+      ...jobs.get(installation.id)!,
+      ...(await this.progress(installation)),
+      submissions: await this.submissions(installation.id),
+    };
   }
 
   async transitionMilestone(
@@ -218,6 +342,18 @@ export class InstallationsService {
         )
         .for('update');
       if (!milestone) throw new NotFoundException();
+      const [waiting] = await tx
+        .select({ id: installationSubmissions.id })
+        .from(installationSubmissions)
+        .where(
+          and(
+            eq(installationSubmissions.milestoneId, milestone.id),
+            eq(installationSubmissions.status, 'waiting'),
+          ),
+        );
+      if (waiting) {
+        throw new BusinessConflict('Review the submitted photographs first.');
+      }
 
       const predecessorCompleted = await this.predecessorCompleted(
         tx,
@@ -371,9 +507,13 @@ export class InstallationsService {
         body.delayUntil === null &&
         !(body.nextAction && body.nextAction.trim())
       ) {
-        throw new UnprocessableEntityException(
-          'Specify a delay or next action.',
-        );
+        throw new ValidationException([
+          {
+            location: ['delayUntil'],
+            code: 'invalid_value',
+            message: 'Specify a delay or next action.',
+          },
+        ]);
       }
       const eventId = randomUUID();
       await tx.insert(installationMilestoneEvents).values({

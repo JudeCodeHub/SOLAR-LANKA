@@ -43,3 +43,13 @@ export const InternalNoteCreateSchema = z
   .object({ body: z.string().trim().min(1).max(2000) })
   .strict();
 export type InternalNoteCreate = z.infer<typeof InternalNoteCreateSchema>;
+
+export const SubmissionCreateSchema = z
+  .object({ note: z.string().trim().max(500).optional() })
+  .strict();
+export type SubmissionCreate = z.infer<typeof SubmissionCreateSchema>;
+
+export const SubmissionReturnSchema = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .strict();
+export type SubmissionReturn = z.infer<typeof SubmissionReturnSchema>;

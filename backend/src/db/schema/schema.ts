@@ -433,11 +433,11 @@ export const mediaAssets = pgTable(
     ),
     check(
       'ck_media_assets_category_parent',
-      sql`(((category)::text = ANY ((ARRAY['product_image'::character varying, 'product_datasheet'::character varying])::text[])) AND ((parent_kind)::text = 'product'::text)) OR (((category)::text = ANY ((ARRAY['company_logo'::character varying, 'company_credential_document'::character varying])::text[])) AND ((parent_kind)::text = 'company'::text)) OR (((category)::text = ANY ((ARRAY['installation_gallery'::character varying, 'installation_evidence'::character varying])::text[])) AND ((parent_kind)::text = 'installation'::text)) OR (((category)::text = 'quotation_document'::text) AND ((parent_kind)::text = 'quotation_revision'::text)) OR (((category)::text = 'support_evidence'::text) AND ((parent_kind)::text = 'support_case'::text))`,
+      sql`(((category)::text = ANY ((ARRAY['product_image'::character varying, 'product_datasheet'::character varying])::text[])) AND ((parent_kind)::text = 'product'::text)) OR (((category)::text = ANY ((ARRAY['company_logo'::character varying, 'company_credential_document'::character varying, 'promotion_image'::character varying])::text[])) AND ((parent_kind)::text = 'company'::text)) OR (((category)::text = ANY ((ARRAY['installation_gallery'::character varying, 'installation_evidence'::character varying])::text[])) AND ((parent_kind)::text = 'installation'::text)) OR (((category)::text = 'quotation_document'::text) AND ((parent_kind)::text = 'quotation_revision'::text)) OR (((category)::text = 'support_evidence'::text) AND ((parent_kind)::text = 'support_case'::text))`,
     ),
     check(
       'ck_media_assets_category_visibility',
-      sql`(((category)::text = ANY ((ARRAY['product_image'::character varying, 'company_logo'::character varying, 'installation_gallery'::character varying, 'product_datasheet'::character varying])::text[])) AND ((visibility)::text = 'public'::text)) OR (((category)::text = ANY ((ARRAY['company_credential_document'::character varying, 'quotation_document'::character varying, 'installation_evidence'::character varying, 'support_evidence'::character varying])::text[])) AND ((visibility)::text = 'private'::text))`,
+      sql`(((category)::text = ANY ((ARRAY['product_image'::character varying, 'company_logo'::character varying, 'installation_gallery'::character varying, 'product_datasheet'::character varying, 'promotion_image'::character varying])::text[])) AND ((visibility)::text = 'public'::text)) OR (((category)::text = ANY ((ARRAY['company_credential_document'::character varying, 'quotation_document'::character varying, 'installation_evidence'::character varying, 'support_evidence'::character varying])::text[])) AND ((visibility)::text = 'private'::text))`,
     ),
     check(
       'ck_media_assets_provider',
@@ -1050,6 +1050,7 @@ export const installationAssignments = pgTable(
     id: uuid().primaryKey().notNull(),
     installationId: uuid('installation_id').notNull(),
     technicianId: uuid('technician_id').notNull(),
+    isSupervisor: boolean('is_supervisor').default(false).notNull(),
     assignedBy: uuid('assigned_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
@@ -1919,5 +1920,39 @@ export const quotationPayments = pgTable(
       'ck_quotation_payments_method',
       sql`method IN ('cash', 'bank_transfer', 'cheque')`,
     ),
+  ],
+);
+
+export const installationSubmissions = pgTable(
+  'installation_submissions',
+  {
+    id: uuid().primaryKey().notNull(),
+    milestoneId: uuid('milestone_id').notNull(),
+    submittedBy: uuid('submitted_by').notNull(),
+    note: text(),
+    assetIds: jsonb('asset_ids').$type<string[]>().notNull(),
+    status: varchar({ length: 16 }).default('waiting').notNull(),
+    returnReason: text('return_reason'),
+    reviewedBy: uuid('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', {
+      withTimezone: true,
+      mode: 'string',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('ix_installation_submissions_milestone_id').on(table.milestoneId),
+    foreignKey({
+      columns: [table.milestoneId],
+      foreignColumns: [installationMilestones.id],
+      name: 'installation_submissions_milestone_id_fkey',
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.submittedBy],
+      foreignColumns: [appUsers.id],
+      name: 'installation_submissions_submitted_by_fkey',
+    }).onDelete('restrict'),
   ],
 );
