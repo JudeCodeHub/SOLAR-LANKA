@@ -6,21 +6,26 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, count, desc, eq, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, max, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { PaginationParams } from '../common/pagination.js';
 import { pageResponse } from '../common/pagination.js';
 import {
+  appUsers,
+  installationMilestoneEvents,
+  installationMilestones,
+  installations,
   quotationLineItems,
+  quotationPayments,
   quotationRequests,
   quotationRevisions,
   quotations,
   requestDeliveries,
+  user,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { lockedActiveDelivery, scopedDelivery } from './delivery-access.js';
-import { canStartRevision, QuotationState } from './quotation-states.js';
 import { revisionView } from './quotation-views.js';
 
 type Tx = NodePgDatabase<typeof schema>;
@@ -52,64 +57,94 @@ export class CompanyQuotationsService {
   ) {}
 
   /**
-   * Flat list of every quotation across the company's enquiries, each with
-   * its latest revision summary — backs the standalone Offers list page
-   * (there's no per-enquiry context there, unlike the inbox detail view).
+   * The quotations customers have accepted. A request holds at most one, and
+   * it stays listed after the request is closed.
    */
-  async companyQuotationsList(
-    companyId: string,
-    pagination: PaginationParams,
-  ) {
-    const scope = eq(requestDeliveries.companyId, companyId);
+  async companyQuotationsList(companyId: string, pagination: PaginationParams) {
+    const scope = and(
+      eq(requestDeliveries.companyId, companyId),
+      eq(quotationRevisions.status, 'accepted'),
+      isNotNull(quotationRevisions.sentAt),
+    );
     const [{ value: total }] = await this.db
       .select({ value: count() })
-      .from(quotations)
+      .from(quotationRevisions)
+      .innerJoin(quotations, eq(quotations.id, quotationRevisions.quotationId))
       .innerJoin(
         requestDeliveries,
-        eq(quotations.deliveryId, requestDeliveries.id),
+        eq(requestDeliveries.id, quotations.deliveryId),
       )
       .where(scope);
     const rows = await this.db
-      .select()
-      .from(quotations)
+      .select({
+        quotationId: quotations.id,
+        deliveryId: requestDeliveries.id,
+        requirements: quotationRequests.requirements,
+        revisionId: quotationRevisions.id,
+        revisionNumber: quotationRevisions.revisionNumber,
+        total: quotationRevisions.total,
+        advancePercent: quotationRevisions.advancePercent,
+        received: sql<string>`(
+          select coalesce(sum(${quotationPayments.amount}), 0)::numeric(18,2)
+          from ${quotationPayments}
+          where ${quotationPayments.revisionId} = ${quotationRevisions.id}
+        )`,
+        currency: quotationRevisions.currency,
+        sentAt: quotationRevisions.sentAt,
+        customerName: user.name,
+        customerImage: user.image,
+        acceptedAt: installations.createdAt,
+        // True only when there are installation steps and all are completed.
+        workFinished: sql<boolean>`(
+          select coalesce(bool_and(${installationMilestones.status} = 'completed'), false)
+          from ${installationMilestones}
+          where ${installationMilestones.installationId} = ${installations.id}
+        )`,
+        // Calendar days in Sri Lanka since the last step was completed.
+        daysOverdue: sql<number | null>`(
+          select (now() at time zone 'Asia/Colombo')::date
+            - (max(${installationMilestoneEvents.createdAt}) at time zone 'Asia/Colombo')::date
+          from ${installationMilestoneEvents}
+          inner join ${installationMilestones}
+            on ${installationMilestones.id} = ${installationMilestoneEvents.milestoneId}
+          where ${installationMilestones.installationId} = ${installations.id}
+            and ${installationMilestoneEvents.toStatus} = 'completed'
+        )`,
+      })
+      .from(quotationRevisions)
+      .innerJoin(quotations, eq(quotations.id, quotationRevisions.quotationId))
       .innerJoin(
         requestDeliveries,
-        eq(quotations.deliveryId, requestDeliveries.id),
+        eq(requestDeliveries.id, quotations.deliveryId),
       )
       .innerJoin(
         quotationRequests,
-        eq(requestDeliveries.requestId, quotationRequests.id),
+        eq(quotationRequests.id, requestDeliveries.requestId),
+      )
+      .leftJoin(appUsers, eq(appUsers.id, quotationRequests.customerId))
+      .leftJoin(user, eq(user.id, appUsers.clerkSubject))
+      .leftJoin(
+        installations,
+        eq(installations.acceptedRevisionId, quotationRevisions.id),
       )
       .where(scope)
-      .orderBy(desc(quotations.createdAt), desc(quotations.id))
+      .orderBy(
+        desc(
+          sql`coalesce(${installations.createdAt}, ${quotationRevisions.sentAt})`,
+        ),
+        desc(quotations.id),
+      )
       .limit(pagination.limit)
       .offset(pagination.offset);
 
-    const items = await Promise.all(
-      rows.map(async (row) => {
-        const [latest] = await this.db
-          .select()
-          .from(quotationRevisions)
-          .where(eq(quotationRevisions.quotationId, row.quotations.id))
-          .orderBy(desc(quotationRevisions.revisionNumber))
-          .limit(1);
-        return {
-          quotationId: row.quotations.id,
-          deliveryId: row.request_deliveries.id,
-          deliveryStatus: row.request_deliveries.status,
-          district: (row.quotation_requests.requirements as { district: string })
-            .district,
-          revisionNumber: latest?.revisionNumber ?? null,
-          status: latest?.status ?? null,
-          total: latest?.total ?? null,
-          currency: latest?.currency ?? null,
-          sentAt: latest?.sentAt ?? null,
-          validUntil: latest?.validUntil ?? null,
-          createdAt: row.quotations.createdAt,
-        };
-      }),
+    return pageResponse(
+      pagination,
+      total,
+      rows.map(({ requirements, ...row }) => ({
+        ...row,
+        district: (requirements as { district: string }).district,
+      })),
     );
-    return pageResponse(pagination, total, items);
   }
 
   async companyRevisionHistory(
@@ -172,84 +207,59 @@ export class CompanyQuotationsService {
       );
       const quotation = await scopedQuotation(tx, quotationId, delivery.id);
 
-      const [current] = await tx
-        .select()
-        .from(quotationRevisions)
-        .where(
-          and(
-            eq(quotationRevisions.quotationId, quotation.id),
-            eq(quotationRevisions.status, 'sent'),
-          ),
-        )
-        .for('update');
-      const [draftExisting] = await tx
-        .select({ id: quotationRevisions.id })
-        .from(quotationRevisions)
-        .where(
-          and(
-            eq(quotationRevisions.quotationId, quotation.id),
-            eq(quotationRevisions.status, 'draft'),
-          ),
-        );
-      const draftExists = !!draftExisting;
-      const [latest] = await tx
+      // Newest first, so the first match of each kind is the latest one.
+      const revisions = await tx
         .select()
         .from(quotationRevisions)
         .where(eq(quotationRevisions.quotationId, quotation.id))
         .orderBy(desc(quotationRevisions.revisionNumber))
-        .limit(1)
         .for('update');
+      const latest = revisions[0];
+      const lastIssued = revisions.find((r) => r.sentAt !== null);
 
-      if (draftExists || !latest) {
+      if (!latest || revisions.some((r) => r.status === 'draft')) {
         throw new ConflictException(
           'A draft already exists or no revision can be restarted.',
         );
       }
-      if (!current) {
-        if (latest.status !== 'withdrawn' || latest.sentAt !== null) {
-          throw new ConflictException(
-            'A withdrawn sent offer cannot be restarted.',
-          );
-        }
-      } else if (
-        !current.validUntil ||
-        !canStartRevision({
-          current: current.status as QuotationState,
-          validUntil: new Date(current.validUntil),
-          now: new Date(),
-          requestActive: true,
-          deliveryActive: true,
-          draftExists: false,
-        })
-      ) {
+      if (revisions.some((r) => r.status === 'accepted')) {
         throw new ConflictException(
-          'Only an active, unexpired sent offer can be revised.',
+          'The customer has already accepted a quotation.',
         );
+      }
+      // An issued offer may be replaced while open, after it expires or after
+      // it is withdrawn. A draft discarded before issue starts empty again.
+      const eligible = lastIssued
+        ? ['sent', 'expired', 'withdrawn'].includes(lastIssued.status)
+        : latest.status === 'withdrawn';
+      if (!eligible) {
+        throw new ConflictException('This quotation cannot be restarted.');
       }
 
       const number = latest.revisionNumber + 1;
       const replacementId = randomUUID();
       await tx.insert(quotationRevisions).values(
-        current
+        lastIssued
           ? {
               id: replacementId,
               quotationId: quotation.id,
               requestId: delivery.requestId,
               revisionNumber: number,
               status: 'draft',
-              currency: current.currency,
-              discountKind: current.discountKind,
-              discountValue: current.discountValue,
-              taxRatePercent: current.taxRatePercent,
-              capacityKwp: current.capacityKwp,
-              warrantyTerms: current.warrantyTerms,
-              exclusions: current.exclusions,
-              validityDays: current.validityDays,
-              notes: current.notes,
-              subtotal: current.subtotal,
-              discount: current.discount,
-              tax: current.tax,
-              total: current.total,
+              currency: lastIssued.currency,
+              discountKind: lastIssued.discountKind,
+              discountValue: lastIssued.discountValue,
+              taxRatePercent: lastIssued.taxRatePercent,
+              capacityKwp: lastIssued.capacityKwp,
+              warrantyTerms: lastIssued.warrantyTerms,
+              exclusions: lastIssued.exclusions,
+              validityDays: lastIssued.validityDays,
+              notes: lastIssued.notes,
+              advancePercent: lastIssued.advancePercent ?? '50',
+              subtotal: lastIssued.subtotal,
+              discount: lastIssued.discount,
+              tax: lastIssued.tax,
+              total: lastIssued.total,
             }
           : {
               id: replacementId,
@@ -260,11 +270,11 @@ export class CompanyQuotationsService {
               currency: 'LKR',
             },
       );
-      const previousLines = current
+      const previousLines = lastIssued
         ? await tx
             .select()
             .from(quotationLineItems)
-            .where(eq(quotationLineItems.revisionId, current.id))
+            .where(eq(quotationLineItems.revisionId, lastIssued.id))
             .orderBy(asc(quotationLineItems.position))
         : [];
       if (previousLines.length > 0) {
@@ -357,6 +367,43 @@ export class CompanyQuotationsService {
         .set({ status: 'withdrawn' })
         .where(eq(quotationRevisions.id, revision.id));
       return revisionView(tx, { ...revision, status: 'withdrawn' });
+    });
+  }
+
+  /**
+   * Removes a new price that was opened but not used, so the issued price is
+   * current again. Only ever deletes a draft that follows another revision.
+   */
+  async discardQuotationDraft(
+    companyId: string,
+    deliveryId: string,
+    quotationId: string,
+    revisionId: string,
+  ) {
+    return this.db.transaction(async (tx) => {
+      const { delivery } = await lockedActiveDelivery(
+        tx,
+        deliveryId,
+        companyId,
+      );
+      const quotation = await scopedQuotation(tx, quotationId, delivery.id);
+      const [latest, earlier] = await tx
+        .select()
+        .from(quotationRevisions)
+        .where(eq(quotationRevisions.quotationId, quotation.id))
+        .orderBy(desc(quotationRevisions.revisionNumber))
+        .limit(2)
+        .for('update');
+      if (latest?.id !== revisionId || latest.status !== 'draft' || !earlier) {
+        throw new ConflictException('Only a new price draft can be discarded.');
+      }
+      await tx
+        .delete(quotationLineItems)
+        .where(eq(quotationLineItems.revisionId, latest.id));
+      await tx
+        .delete(quotationRevisions)
+        .where(eq(quotationRevisions.id, latest.id));
+      return { revisionId: latest.id };
     });
   }
 }

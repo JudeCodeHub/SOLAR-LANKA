@@ -1,0 +1,194 @@
+"use client";
+
+import { FileText, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { CustomerAvatar } from "@/components/dashboard/enquiries/CustomerAvatar";
+import { issuedDocument } from "@/components/dashboard/quotation/issued-document";
+import { formatLkr } from "@/components/dashboard/quotation/quotation-draft";
+import type { DocumentData } from "@/components/dashboard/quotation/QuotationDocument";
+import { QuotationViewer } from "@/components/dashboard/quotation/QuotationViewer";
+import { ApiError } from "@/lib/api/client";
+import { getQuotationRevision, listCompanyQuotations, type QuotationListItem } from "@/lib/api/quotations";
+import { getAuthToken } from "@/lib/auth-client";
+
+import { PaymentsDialog } from "./PaymentsDialog";
+import { paymentSummary, STATUS_LABEL, type PaymentStatus } from "./payment-summary";
+import { StatusFilter, type StatusFilterValue } from "./StatusFilter";
+
+const STATUS_TONE: Record<PaymentStatus, string> = {
+  advance: "bg-amber-100 text-amber-800",
+  balance: "bg-orange-100 text-orange-800",
+  due: "bg-red-100 text-red-800",
+  paid: "bg-green-100 text-green-800",
+};
+
+const overdueText = (days: number) => (days <= 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"}`);
+
+async function listAll(companyId: string) {
+  const items: QuotationListItem[] = [];
+  for (;;) {
+    const page = await listCompanyQuotations(companyId, getAuthToken(), { limit: 100, offset: items.length });
+    items.push(...page.items);
+    if (page.items.length === 0 || items.length >= page.total) return items;
+  }
+}
+
+export function PaymentsView() {
+  const { company } = useDashboard();
+  const [items, setItems] = useState<QuotationListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<StatusFilterValue>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ item: QuotationListItem; data: DocumentData } | null>(null);
+
+  useEffect(() => {
+    if (!company) return;
+    let cancelled = false;
+    listAll(company.id)
+      .then((result) => {
+        if (!cancelled) setItems(result);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load quotations.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [company]);
+
+  async function open(item: QuotationListItem) {
+    setError(null);
+    try {
+      const detail = await getQuotationRevision(company!.id, item.deliveryId, item.quotationId, item.revisionId, getAuthToken());
+      setShown({ item, data: issuedDocument(detail, company!.name, "") });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not open the quotation.");
+    }
+  }
+
+  if (!company || items === null) {
+    if (error) return <p className="text-sm text-red-600">{error}</p>;
+    return <p className="text-sm text-gray-500">Loading...</p>;
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="flex min-h-[28rem] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-amber-200 bg-white/60 px-6 py-16 text-center">
+        <FileText className="h-10 w-10" style={{ color: "var(--brand-orange)" }} />
+        <div>
+          <h1 className="mb-1.5 text-xl font-semibold text-gray-900">No accepted quotations</h1>
+          <p className="mx-auto max-w-md text-sm text-gray-600">Accepted quotations are listed here.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const needle = query.trim().toLowerCase();
+  const rows = items.map((item) => ({ item, sums: paymentSummary(item) }));
+  const visible = rows.filter(
+    ({ item, sums }) =>
+      (filter === "all" || sums.status === filter) &&
+      `${item.customerName ?? ""} ${item.district}`.toLowerCase().includes(needle),
+  );
+  const selected = items.find((item) => item.quotationId === selectedId);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold text-gray-900">Payments</h1>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {/* Not clipped, so the filter list can extend past a short table. */}
+      <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-gray-200 px-5 py-2">
+          <label className="flex w-64 items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 focus-within:border-orange-400">
+            <Search className="h-4 w-4 text-gray-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name or district"
+              aria-label="Search payments"
+              className="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+            />
+          </label>
+          <StatusFilter value={filter} onChange={setFilter} />
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+                <th scope="col" className="w-14 py-2 pl-5 font-medium">No.</th>
+                <th scope="col" className="px-3 py-2 font-medium">Customer</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Total (LKR)</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Received</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Due</th>
+                <th scope="col" className="w-52 px-5 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map(({ item, sums }, index) => {
+                const name = item.customerName ?? "Customer";
+                return (
+                  // The whole row is clickable; the name is the button for keyboard users.
+                  <tr key={item.quotationId} onClick={() => setSelectedId(item.quotationId)} className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-orange-50/60">
+                    <td className="py-2.5 pl-5 tabular-nums text-gray-500">{index + 1}</td>
+                    <td className="px-3 py-2.5">
+                      <button type="button" className="flex items-center gap-3 text-left">
+                        <CustomerAvatar name={name} image={item.customerImage} />
+                        <span>
+                          <span className="block font-semibold text-gray-900">{name}</span>
+                          <span className="block text-xs text-gray-500">{item.district}</span>
+                        </span>
+                      </button>
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-gray-900">{formatLkr(sums.total)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(sums.received)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(sums.due)}</td>
+                    <td className="px-5 py-2.5">
+                      <span className={`inline-block whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[sums.status]}`}>
+                        {STATUS_LABEL[sums.status]}
+                        {/* Loose comparison: also hidden when an older server sends no value at all. */}
+                        {sums.status === "due" && item.daysOverdue != null && ` · ${overdueText(item.daysOverdue)}`}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {visible.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-gray-500">
+                    No matching records.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {selected && (
+        <PaymentsDialog
+          key={selected.quotationId}
+          companyId={company.id}
+          item={selected}
+          onReceivedChange={(received) =>
+            setItems((prev) => prev!.map((item) => (item.quotationId === selected.quotationId ? { ...item, received } : item)))
+          }
+          onViewQuotation={() => void open(selected)}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
+      {shown && (
+        <QuotationViewer
+          title={`Quotation · ${shown.item.customerName ?? "Customer"}`}
+          fileName={`Quotation ${shown.item.customerName ?? shown.item.district}`}
+          data={shown.data}
+          onClose={() => setShown(null)}
+        />
+      )}
+    </div>
+  );
+}

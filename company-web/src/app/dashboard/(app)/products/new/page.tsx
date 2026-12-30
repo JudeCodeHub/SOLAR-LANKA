@@ -22,7 +22,7 @@ export default function NewProductPage() {
         <ArrowLeft className="h-4 w-4" />
         Back to products
       </Link>
-      <h1 className="text-xl font-semibold text-gray-900">Add a product</h1>
+      <h1 className="text-xl font-semibold text-gray-900">Add product</h1>
       <ProductForm
         companyId={company.id}
         onSaved={(product) => router.push(`/dashboard/products/${product.id}/edit`)}

@@ -53,9 +53,9 @@ export default function InstallationsPage() {
           <Wrench className="h-7 w-7" style={{ color: "var(--brand-orange)" }} />
         </div>
         <div>
-          <h1 className="mb-1.5 text-xl font-semibold text-gray-900">No installations yet</h1>
+          <h1 className="mb-1.5 text-xl font-semibold text-gray-900">No installations on record</h1>
           <p className="mx-auto max-w-md text-sm text-gray-600">
-            Once a customer accepts one of your offers, the job shows up here as an installation to track.
+            Accepted quotations are listed here as installations.
           </p>
         </div>
       </div>

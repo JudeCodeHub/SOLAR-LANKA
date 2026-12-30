@@ -111,7 +111,7 @@ export function ContactCredentialsStep({ value, onChange }: StepProps) {
           ))}
           {value.credentials.length === 0 && (
             <p className="text-base text-gray-400">
-              Add a registration number or certification companies can review.
+              Add a registration number or certification for review.
             </p>
           )}
         </div>

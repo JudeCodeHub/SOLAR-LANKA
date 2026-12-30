@@ -30,7 +30,7 @@ export function DashboardTopBar({
   return (
     <header className="sticky top-0 z-20 border-b border-white bg-amber-50/70 px-4 py-4 backdrop-blur-sm sm:px-6 md:pl-[104px]">
       <motion.div
-        className="mx-auto flex max-w-6xl items-center justify-between gap-3"
+        className="mx-auto flex max-w-[1600px] items-center justify-between gap-3"
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}

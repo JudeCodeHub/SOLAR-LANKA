@@ -62,11 +62,10 @@ export default function OverviewPage() {
       >
         <div className="flex items-center gap-3">
           <CheckCircle2 className="h-6 w-6" style={{ color: "var(--brand-orange)" }} />
-          <h1 className="text-xl font-semibold text-gray-900">{company.name} is live on Solar Lanka</h1>
+          <h1 className="text-xl font-semibold text-gray-900">{company.name}: listing active</h1>
         </div>
         <p className="mt-2 text-sm text-gray-600">
-          Visible to customers since {memberSince}. The enquiries, offers, and installations workspace is
-          on its way — your profile is the best place to invest right now.
+          Visible to customers since {memberSince}.
         </p>
       </div>
 
@@ -75,13 +74,13 @@ export default function OverviewPage() {
           icon={CheckCircle2}
           label="Profile completeness"
           value={`${completeness}%`}
-          caption={completeness < 100 ? "Add more details to stand out" : "Your profile is complete"}
+          caption={completeness < 100 ? "Details outstanding" : "Profile complete"}
         />
         <Tile
           icon={MapPin}
           label="Districts covered"
           value={String(company.serviceDistricts.length)}
-          caption="Where customers can find you"
+          caption="Areas of service"
         />
         <Tile
           icon={Wrench}
@@ -98,17 +97,16 @@ export default function OverviewPage() {
       </section>
 
       <section className="rounded-2xl border border-white bg-white/90 p-6">
-        <h2 className="text-base font-semibold text-gray-900">Finish setting up your profile</h2>
+        <h2 className="text-base font-semibold text-gray-900">Complete your profile</h2>
         <p className="mt-1 text-sm text-gray-600">
-          A complete profile with a logo, description, and credentials earns more trust from customers
-          browsing the directory.
+          Add a logo, description and credentials to complete your public listing.
         </p>
         <Link
           href="/dashboard/profile"
           className="mt-4 inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold text-white"
           style={{ backgroundColor: "var(--brand-orange)" }}
         >
-          Edit your profile
+          Edit profile
         </Link>
       </section>
     </div>

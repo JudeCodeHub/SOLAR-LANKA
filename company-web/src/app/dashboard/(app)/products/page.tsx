@@ -72,11 +72,11 @@ export default function ProductsPage() {
           </div>
           <div>
             <h2 className="mb-1.5 text-lg font-semibold text-gray-900">
-              {showArchived ? "No archived products" : "No products yet"}
+              {showArchived ? "No archived products" : "No products listed"}
             </h2>
             {!showArchived && (
               <p className="mx-auto max-w-md text-sm text-gray-600">
-                List your own panels and inverters so customers can see what you offer.
+                Listed panels and inverters are visible to customers.
               </p>
             )}
           </div>

@@ -82,7 +82,7 @@ export function BasicInfoStep({ value, onChange }: StepProps) {
           data-no-scrollbar
           rows={4}
           className={`${inputClass} resize-none`}
-          placeholder="What does your company do, and what makes it stand out?"
+          placeholder="Describe your company and its services"
           value={value.description}
           onChange={(e) => onChange({ description: e.target.value })}
         />

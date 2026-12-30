@@ -95,10 +95,6 @@ export default function PromotionsPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-xl font-semibold text-gray-900">Promotions</h1>
-      <p className="max-w-2xl text-sm text-gray-600">
-        Promotions you post here go live immediately on your public company profile — no review step, since a
-        promotion is a commercial claim you&apos;re making, not a verified fact.
-      </p>
 
       <form
         onSubmit={handleCreate}
@@ -128,7 +124,7 @@ export default function PromotionsPage() {
             onChange={(e) => setDescription(e.target.value)}
             maxLength={2000}
             rows={3}
-            placeholder="Terms, validity, what's included..."
+            placeholder="Terms, validity and inclusions"
             className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[var(--brand-orange)] focus:outline-none"
           />
         </div>
@@ -139,7 +135,7 @@ export default function PromotionsPage() {
           className="self-start rounded-full px-4 py-2 text-sm font-semibold text-white transition-opacity disabled:opacity-50"
           style={{ backgroundColor: "var(--brand-orange)" }}
         >
-          {submitting ? "Posting..." : "Post promotion"}
+          {submitting ? "Publishing..." : "Publish promotion"}
         </button>
       </form>
 
@@ -154,9 +150,9 @@ export default function PromotionsPage() {
             <Megaphone className="h-7 w-7" style={{ color: "var(--brand-orange)" }} />
           </div>
           <div>
-            <h2 className="mb-1.5 text-lg font-semibold text-gray-900">No promotions yet</h2>
+            <h2 className="mb-1.5 text-lg font-semibold text-gray-900">No promotions published</h2>
             <p className="mx-auto max-w-md text-sm text-gray-600">
-              Post one above and it will show up on your public profile right away.
+              Published promotions appear on your public profile.
             </p>
           </div>
         </div>
@@ -170,7 +166,7 @@ export default function PromotionsPage() {
               <div>
                 <p className="text-sm font-semibold text-gray-900">{promo.title}</p>
                 {promo.description && <p className="mt-1 text-sm text-gray-600">{promo.description}</p>}
-                <p className="mt-1 text-xs text-gray-500">Posted {formatDate(promo.createdAt)}</p>
+                <p className="mt-1 text-xs text-gray-500">Published {formatDate(promo.createdAt)}</p>
               </div>
               <button
                 type="button"

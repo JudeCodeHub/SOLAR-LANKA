@@ -15,23 +15,23 @@ const STATUS_COPY: Record<
   { title: string; body: string; icon: typeof Clock }
 > = {
   draft: {
-    title: "Your registration isn't submitted yet",
-    body: "Finish the registration form to submit your company for review.",
+    title: "Registration not submitted",
+    body: "Complete the registration form to submit your company for review.",
     icon: FileEdit,
   },
   pending: {
-    title: "We're reviewing your account",
-    body: "Your company is under review. You'll get an email as soon as an admin approves it — this usually doesn't take long.",
+    title: "Registration under review",
+    body: "Your company registration is under review. Notification of approval will be sent by email.",
     icon: Clock,
   },
   rejected: {
-    title: "Your submission needs changes",
-    body: "An admin reviewed your submission and returned it. Update your details and resubmit whenever you're ready.",
+    title: "Amendments required",
+    body: "Your submission has been returned. Update your details and resubmit.",
     icon: XCircle,
   },
   approved: {
-    title: "You're live on Solar Lanka",
-    body: "Your company is approved and visible to customers. The full vendor dashboard is coming soon.",
+    title: "Registration approved",
+    body: "Your company is approved and visible to customers.",
     icon: CheckCircle2,
   },
 };
@@ -175,10 +175,9 @@ export default function DashboardPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
               <div className="absolute right-8 bottom-8 left-8 text-white">
-                <h2 className="text-xl font-semibold">Power your business, seamlessly</h2>
+                <h2 className="text-xl font-semibold">Solar Lanka for installation companies</h2>
                 <p className="mt-2 text-sm text-white/80">
-                  Join Solar Lanka to reach homeowners across the island and manage enquiries, quotes, and
-                  installs in real time.
+                  Receive requests from homeowners island-wide and manage quotations and installations.
                 </p>
               </div>
             </div>

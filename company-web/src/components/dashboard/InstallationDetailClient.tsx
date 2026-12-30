@@ -202,7 +202,7 @@ export function InstallationDetailClient({ installationId }: { installationId: s
                 {milestone.id === current?.id && milestone.status === "in_progress" && (
                   <div className="mt-2 flex flex-col gap-2">
                     <label className="flex flex-col gap-1 text-xs text-gray-600">
-                      Upload {MILESTONE_REQUIRED_EVIDENCE[milestone.kind].label} to mark this complete
+                      Upload {MILESTONE_REQUIRED_EVIDENCE[milestone.kind].label} to complete this milestone
                       <input
                         type="file"
                         disabled={busy}
@@ -220,7 +220,7 @@ export function InstallationDetailClient({ installationId }: { installationId: s
                         onClick={() => setShowDelayForm(true)}
                         className="self-start text-xs font-medium text-gray-500 underline hover:text-gray-800"
                       >
-                        Report a delay instead
+                        Report a delay
                       </button>
                     ) : (
                       <div className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3">
@@ -275,10 +275,9 @@ export function InstallationDetailClient({ installationId }: { installationId: s
           <Lock className="h-4 w-4 text-amber-700" />
           <h2 className="text-base font-semibold text-gray-900">Internal, your company only</h2>
         </div>
-        <p className="mt-1 text-xs text-gray-600">The customer never sees these.</p>
 
         <div className="mt-4 flex flex-col gap-3">
-          {notes?.length === 0 && <p className="text-sm text-gray-500">No notes yet.</p>}
+          {notes?.length === 0 && <p className="text-sm text-gray-500">No notes recorded.</p>}
           {notes?.map((note) => (
             <div key={note.id} className="rounded-xl border border-amber-200 bg-white p-3">
               <p className="whitespace-pre-line text-sm text-gray-900">{note.body}</p>
@@ -293,7 +292,7 @@ export function InstallationDetailClient({ installationId }: { installationId: s
             onChange={(e) => setNoteBody(e.target.value)}
             maxLength={2000}
             rows={3}
-            placeholder="Add an internal note..."
+            placeholder="Enter an internal note"
             className="w-full rounded-xl border border-amber-200 bg-white p-3 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
           />
           <button

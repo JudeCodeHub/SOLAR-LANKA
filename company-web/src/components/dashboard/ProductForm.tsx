@@ -223,7 +223,7 @@ export function ProductForm({
         </Field>
         <label className="mt-6 flex items-center gap-2 text-xs font-medium text-gray-600">
           <input type="checkbox" checked={isDemoPrice} onChange={(e) => setIsDemoPrice(e.target.checked)} />
-          This is a placeholder price, not final
+          Provisional price
         </label>
       </div>
 
@@ -321,7 +321,7 @@ export function ProductForm({
 
       {!isEdit && (
         <p className="text-xs text-gray-500">
-          Photos and datasheets can be added once the product is created, on the next screen.
+          Photos and datasheets may be added after the product is created.
         </p>
       )}
 

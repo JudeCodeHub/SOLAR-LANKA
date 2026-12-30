@@ -6,8 +6,15 @@ export type EnquiryListItem = {
   id: string;
   requestId: string;
   status: EnquiryStatus;
+  /** The customer has accepted a quotation for this request. */
+  accepted: boolean;
   createdAt: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerImage: string | null;
   district: string;
+  details: string;
+  monthlyConsumptionKwh: number | null;
 };
 
 export type EnquiryDetail = EnquiryListItem & {
@@ -19,6 +26,8 @@ export type EnquiryNote = {
   id: string;
   deliveryId: string;
   authorId: string;
+  /** Only returned when listing. */
+  authorName: string | null;
   body: string;
   createdAt: string;
 };

@@ -17,7 +17,7 @@ export function CoverageStep({ value, onChange }: StepProps) {
     <div className="space-y-9">
       <div>
         <span className="mb-3 block text-lg font-medium text-gray-700">
-          Which districts do you serve?
+          Districts served
         </span>
         <div className="flex flex-wrap gap-2">
           {DISTRICTS.map((district) => {
@@ -41,7 +41,7 @@ export function CoverageStep({ value, onChange }: StepProps) {
 
       <div>
         <span className="mb-3 block text-lg font-medium text-gray-700">
-          Which services do you offer?
+          Services offered
         </span>
         <div className="flex flex-wrap gap-2">
           {SERVICES.map((service) => {
