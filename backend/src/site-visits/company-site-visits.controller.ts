@@ -15,11 +15,19 @@ import { RequireCompanyPermission } from '../companies/company-permission.decora
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
 import { Action, Scope } from '../permissions/permissions.js';
 import {
-  CancelSchema,
+  BookSchema,
   ConfirmSchema,
+  MoveSchema,
   ProposeSchema,
+  StaffCancelSchema,
 } from './site-visits.schemas.js';
-import type { Cancel, Confirm, Propose } from './site-visits.schemas.js';
+import type {
+  Book,
+  Cancel,
+  Confirm,
+  Move,
+  Propose,
+} from './site-visits.schemas.js';
 import { SiteVisitsService } from './site-visits.service.js';
 
 /** Ported from the FastAPI backend's `app/api/routes/site_visits.py` (`company_router`). */
@@ -36,6 +44,40 @@ export class CompanySiteVisitsController {
     @CurrentMembership() membership: CompanyMembership,
   ) {
     return this.siteVisits.companyVisits(installationId, membership.companyId);
+  }
+
+  @Post()
+  @Header('Cache-Control', 'no-store')
+  @RequireCompanyPermission(Action.INSTALLATION_ASSIGN, Scope.COMPANY)
+  async book(
+    @Param('installationId') installationId: string,
+    @Body({ schema: BookSchema }) body: Book,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.siteVisits.bookVisit(
+      installationId,
+      membership.companyId,
+      membership.userId,
+      body,
+    );
+  }
+
+  @Post(':visitId/move')
+  @Header('Cache-Control', 'no-store')
+  @RequireCompanyPermission(Action.INSTALLATION_ASSIGN, Scope.COMPANY)
+  async move(
+    @Param('installationId') installationId: string,
+    @Param('visitId') visitId: string,
+    @Body({ schema: MoveSchema }) body: Move,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.siteVisits.moveVisit(
+      installationId,
+      visitId,
+      membership.companyId,
+      membership.userId,
+      body,
+    );
   }
 
   @Post(':visitId/confirm')
@@ -80,7 +122,7 @@ export class CompanySiteVisitsController {
   async cancel(
     @Param('installationId') installationId: string,
     @Param('visitId') visitId: string,
-    @Body({ schema: CancelSchema }) body: Cancel,
+    @Body({ schema: StaffCancelSchema }) body: Cancel,
     @CurrentMembership() membership: CompanyMembership,
   ) {
     return this.siteVisits.companyCancel(

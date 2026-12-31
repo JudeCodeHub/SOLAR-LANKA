@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CircleCheck, CircleDashed, ClipboardCheck, Clock, Eye, ListFilter, Search, Truck, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, CircleCheck, ClipboardCheck, Clock, Eye, ListFilter, Search, Truck, Wrench, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -24,7 +24,6 @@ const STATUS: Record<JobStatus, { label: string; tone: string }> = {
 const FILTERS = [
   { value: "all", label: "All", Icon: ListFilter },
   { value: "awaiting_review", label: "Awaiting review", Icon: Eye },
-  { value: "not_started", label: STATUS.not_started.label, Icon: CircleDashed },
   { value: "in_progress", label: STATUS.in_progress.label, Icon: Clock },
   { value: "delayed", label: STATUS.delayed.label, Icon: AlertTriangle },
   { value: "completed", label: STATUS.completed.label, Icon: CircleCheck },

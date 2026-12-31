@@ -1087,6 +1087,19 @@ export const installationAssignments = pgTable(
   ],
 );
 
+export const siteVisitHelpers = pgTable(
+  'site_visit_helpers',
+  {
+    visitId: uuid('visit_id')
+      .notNull()
+      .references(() => siteVisits.id, { onDelete: 'cascade' }),
+    technicianId: uuid('technician_id')
+      .notNull()
+      .references(() => appUsers.id, { onDelete: 'restrict' }),
+  },
+  (table) => [primaryKey({ columns: [table.visitId, table.technicianId] })],
+);
+
 export const siteVisitSlots = pgTable(
   'site_visit_slots',
   {
@@ -1189,6 +1202,8 @@ export const siteVisits = pgTable(
     }),
     completedBy: uuid('completed_by'),
     completionSummary: text('completion_summary'),
+    purpose: varchar({ length: 16 }).default('survey').notNull(),
+    outcome: varchar({ length: 24 }),
   },
   (table) => [
     index('ix_site_visits_installation_id').using(

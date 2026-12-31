@@ -7,8 +7,8 @@ const MAX_AHEAD_MS = 90 * 24 * 3600_000;
 const MIN_LENGTH_MS = 30 * 60_000;
 const MAX_LENGTH_MS = 8 * 3600_000;
 // Visits happen in working hours in the visit's own time zone.
-const EARLIEST_SECONDS = 7 * 3600;
-const LATEST_SECONDS = 19 * 3600;
+const EARLIEST_SECONDS = 8 * 3600;
+const LATEST_SECONDS = 18 * 3600;
 
 const OFFSET_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/;
 
@@ -66,6 +66,8 @@ export function validateSlots(
   slots: SlotInput[],
   zoneName: string,
   now: Date,
+  /** The office may book at short notice; a customer's request may not. */
+  noticeMs: number = MIN_NOTICE_MS,
 ): Slot[] {
   loadZone(zoneName);
   if (slots.length < 1 || slots.length > MAX_SLOTS) {
@@ -98,9 +100,11 @@ export function validateSlots(
         `Slot ${number}: it must last between 30 minutes and 8 hours.`,
       );
     }
-    if (start.getTime() < now.getTime() + MIN_NOTICE_MS) {
+    if (start.getTime() < now.getTime() + noticeMs) {
       throw new SlotError(
-        `Slot ${number}: it must start at least 24 hours from now.`,
+        noticeMs > 0
+          ? `Slot ${number}: it must start at least 24 hours from now.`
+          : 'The visit must start in the future.',
       );
     }
     if (start.getTime() > now.getTime() + MAX_AHEAD_MS) {
@@ -114,7 +118,7 @@ export function validateSlots(
       localEnd.secondsOfDay > LATEST_SECONDS
     ) {
       throw new SlotError(
-        `Slot ${number}: it must fall on one day between 07:00 and 19:00 in ${zoneName}.`,
+        `Slot ${number}: it must fall on one day between 08:00 and 18:00 in ${zoneName}.`,
       );
     }
     cleaned.push({ startsAt: start, endsAt: end });

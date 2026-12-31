@@ -69,6 +69,43 @@ export function milestoneOutboxEvent(
   };
 }
 
+/** Completing a step starts the one after it, so nobody has to. */
+export async function startNextStep(
+  tx: Tx,
+  completed: { installationId: string; position: number },
+  actorId: string,
+): Promise<void> {
+  const [next] = await tx
+    .update(installationMilestones)
+    .set({ status: MilestoneStatus.IN_PROGRESS })
+    .where(
+      and(
+        eq(installationMilestones.installationId, completed.installationId),
+        eq(installationMilestones.position, completed.position + 1),
+        eq(installationMilestones.status, MilestoneStatus.PENDING),
+      ),
+    )
+    .returning({ id: installationMilestones.id });
+  // The last step has none after it.
+  if (!next) return;
+  const eventId = randomUUID();
+  await tx.insert(installationMilestoneEvents).values({
+    id: eventId,
+    milestoneId: next.id,
+    actorId,
+    fromStatus: MilestoneStatus.PENDING,
+    toStatus: MilestoneStatus.IN_PROGRESS,
+  });
+  await tx
+    .insert(outboxEvents)
+    .values(
+      milestoneOutboxEvent(
+        { id: eventId, milestoneId: next.id },
+        completed.installationId,
+      ),
+    );
+}
+
 /** Ported from the FastAPI backend's `app/api/routes/installations.py`. */
 @Injectable()
 export class InstallationsService {
@@ -453,6 +490,9 @@ export class InstallationsService {
             installationId,
           ),
         );
+      if (body.status === MilestoneStatus.COMPLETED) {
+        await startNextStep(tx, milestone, actorId);
+      }
 
       return {
         id: milestone.id,

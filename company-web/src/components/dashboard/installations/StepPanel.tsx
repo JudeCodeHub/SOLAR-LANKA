@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Camera } from "lucide-react";
 import { useState } from "react";
 
 import { useConfirm } from "@/components/dashboard/ConfirmDialog";
@@ -20,6 +20,7 @@ import { getAuthToken } from "@/lib/auth-client";
 
 import { workDay } from "./job";
 import { PhotoViewer } from "./PhotoViewer";
+import { StepVisits } from "./StepVisits";
 import { SubmissionReview } from "./SubmissionReview";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -50,6 +51,7 @@ export function StepPanel({
   installationId,
   step,
   isCurrent,
+  supervisor,
   events,
   submissions,
   onChanged,
@@ -59,6 +61,8 @@ export function StepPanel({
   step: Milestone;
   /** Only the first unfinished step can be worked on. */
   isCurrent: boolean;
+  /** Who is to send the photographs; null when nobody is, undefined while loading. */
+  supervisor: string | null | undefined;
   events: MilestoneEvent[];
   submissions: Submission[];
   onChanged: () => void;
@@ -172,27 +176,33 @@ export function StepPanel({
           <SubmissionReview companyId={companyId} installationId={installationId} stepName={name} submission={waiting} onChanged={onChanged} aside={delayButton} />
         ) : (
           isCurrent && (
-            <div className="flex flex-wrap items-center gap-3">
-              {step.status === "pending" && (
-                <button type="button" disabled={busy} onClick={() => void run(() => move("in_progress", []), "Could not start this step.")} className={primary} style={brand}>
-                  Start step
-                </button>
-              )}
+            <>
               {step.status === "in_progress" && (
-                <>
-                  <label className={`${secondary} inline-flex cursor-pointer items-center gap-2 focus-within:border-orange-400`}>
-                    <Upload className="h-4 w-4 text-orange-500" aria-hidden />
-                    {proof ? "Change file" : `Upload ${required.label.toLowerCase()}`}
-                    <input type="file" accept={TYPES.join(",")} disabled={busy} className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />
-                  </label>
-                  {proof && <span className="max-w-60 truncate text-sm text-gray-600">{proof.name}</span>}
-                  <button type="button" disabled={busy || !proof} onClick={() => void complete()} className={primary} style={brand}>
-                    {busy ? "Saving…" : "Complete step"}
-                  </button>
-                </>
+                <div className="flex flex-col items-center gap-3 rounded-lg border border-gray-200 bg-orange-50/40 px-4 py-8 text-center">
+                  <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-100">
+                    <Camera className="h-5 w-5 text-orange-600" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">Photographs pending</p>
+                    {supervisor !== undefined && <p className="text-sm break-words text-gray-600">{supervisor ? `Supervisor: ${supervisor}` : "No supervisor assigned"}</p>}
+                  </div>
+                  {proof && <p className="max-w-full truncate text-sm text-gray-600">{proof.name}</p>}
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    {/* The office's fallback when nothing arrives from the technician. */}
+                    <label className={`${secondary} cursor-pointer focus-within:border-orange-400`}>
+                      {proof ? "Change photograph" : "Upload photograph"}
+                      <input type="file" accept={TYPES.join(",")} disabled={busy} className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />
+                    </label>
+                    {proof && (
+                      <button type="button" disabled={busy} onClick={() => void complete()} className={primary} style={brand}>
+                        {busy ? "Saving…" : "Complete step"}
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
-              {delayButton}
-            </div>
+              {delayButton && <div className="flex justify-end">{delayButton}</div>}
+            </>
           )
         )}
 
@@ -227,6 +237,8 @@ export function StepPanel({
           </form>
         )}
       </div>
+
+      <StepVisits companyId={companyId} installationId={installationId} kind={step.kind} />
 
       {history.length > 0 && (
         <section className="border-t border-gray-100 py-5">

@@ -15,6 +15,7 @@ import {
   quotationRevisions,
   quotations,
   requestDeliveries,
+  siteVisitHelpers,
   siteVisits,
   supportCaseAssignments,
   supportCases,
@@ -133,6 +134,7 @@ async function recipients(
 const SUPPORT_EVENT = 'support.case_updated';
 const QUOTATION_SENT = 'quotation.sent';
 const VISIT_CONFIRMED = 'site_visit.confirmed';
+const VISIT_CANCELLED = 'site_visit.cancelled';
 
 interface Target {
   recipientId: string;
@@ -270,35 +272,52 @@ async function visitPlan(
     .from(siteVisits)
     .where(eq(siteVisits.id, event.aggregateId));
   if (!visit) throw new Error('Site visit outbox reference is invalid');
+  const cancelled = event.eventType === VISIT_CANCELLED;
   let targets: Target[] = [];
-  if (visit.status === 'confirmed') {
+  if (visit.status === (cancelled ? 'cancelled' : 'confirmed')) {
+    // The office may have booked the visit, so the customer comes from the job.
+    const { customerId } = await customerAndCompany(tx, visit.installationId);
+    const helpers = await tx
+      .select({ id: siteVisitHelpers.technicianId })
+      .from(siteVisitHelpers)
+      .where(eq(siteVisitHelpers.visitId, visit.id));
     targets = [
       {
-        recipientId: visit.requestedBy,
+        recipientId: customerId,
         targetKind: 'installation',
         targetId: visit.installationId,
       },
+      ...[visit.technicianId, ...helpers.map((h) => h.id)]
+        .filter((id) => id !== null)
+        .map((id) => ({
+          recipientId: id,
+          targetKind: 'site_visit',
+          targetId: visit.id,
+        })),
     ];
-    if (visit.technicianId !== null) {
-      targets.push({
-        recipientId: visit.technicianId,
-        targetKind: 'site_visit',
-        targetId: visit.id,
-      });
-    }
+    // The person who cancelled already knows.
+    const actorId = (event.payload as Record<string, unknown>).actorId;
     const live = new Set(
       await activeUserIds(
         tx,
         targets.map((t) => t.recipientId),
       ),
     );
-    targets = targets.filter((t) => live.has(t.recipientId));
+    targets = targets.filter(
+      (t) => live.has(t.recipientId) && t.recipientId !== actorId,
+    );
   }
-  return {
-    targets,
-    title: 'Your site visit is confirmed',
-    body: 'A site visit has been confirmed for you.',
-  };
+  return cancelled
+    ? {
+        targets,
+        title: 'Your site visit is cancelled',
+        body: 'A site visit has been cancelled.',
+      }
+    : {
+        targets,
+        title: 'Your site visit is confirmed',
+        body: 'A site visit has been confirmed for you.',
+      };
 }
 
 /**
@@ -348,7 +367,10 @@ export async function processWorkflowEvent(
         targets = plan.targets;
         title = plan.title;
         body = plan.body;
-      } else if (event.eventType === VISIT_CONFIRMED) {
+      } else if (
+        event.eventType === VISIT_CONFIRMED ||
+        event.eventType === VISIT_CANCELLED
+      ) {
         const plan = await visitPlan(tx, event);
         targets = plan.targets;
         title = plan.title;
