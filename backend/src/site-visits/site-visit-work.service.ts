@@ -1,12 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { AssetCategory, Visibility } from '../common/media-policy.js';
@@ -22,9 +18,11 @@ import {
   requestDeliveries,
   siteVisitEvents,
   siteVisitEvidence,
+  siteVisitHelpers,
   siteVisitNotes,
   siteVisits,
 } from '../db/schema/index.js';
+import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import { imageType } from '../installations/installations.service.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
@@ -97,6 +95,20 @@ export class SiteVisitWorkService {
     return row !== undefined;
   }
 
+  /** Visits this technician leads or helps on. */
+  private goingTo(tx: Tx, userId: string) {
+    return or(
+      eq(siteVisits.technicianId, userId),
+      inArray(
+        siteVisits.id,
+        tx
+          .select({ id: siteVisitHelpers.visitId })
+          .from(siteVisitHelpers)
+          .where(eq(siteVisitHelpers.technicianId, userId)),
+      ),
+    );
+  }
+
   /** The visit this technician is booked for, while they still work for the company. */
   private async lookupMyVisit(
     tx: Tx,
@@ -106,9 +118,7 @@ export class SiteVisitWorkService {
     const [visit] = await tx
       .select()
       .from(siteVisits)
-      .where(
-        and(eq(siteVisits.id, visitId), eq(siteVisits.technicianId, userId)),
-      );
+      .where(and(eq(siteVisits.id, visitId), this.goingTo(tx, userId)));
     if (
       !visit ||
       (visit.status !== 'confirmed' && visit.status !== 'completed')
@@ -154,6 +164,8 @@ export class SiteVisitWorkService {
       completedAt: visit.completedAt,
       completedBy: visit.completedBy,
       completionSummary: visit.completionSummary,
+      purpose: visit.purpose,
+      outcome: visit.outcome,
       notes: notes.map((note) => ({
         id: note.id,
         actorId: note.actorId,
@@ -184,10 +196,10 @@ export class SiteVisitWorkService {
     tx: Tx,
     visit: SiteVisitRow,
     actorId: string,
-    summary: string,
+    { summary, outcome }: CompleteBody,
   ): Promise<void> {
     if (visit.status !== 'confirmed') {
-      throw new ConflictException(
+      throw new BusinessConflict(
         `This visit is ${visit.status.replaceAll('_', ' ')}, so it cannot be completed.`,
       );
     }
@@ -195,13 +207,13 @@ export class SiteVisitWorkService {
       !visit.confirmedStartsAt ||
       new Date(visit.confirmedStartsAt).getTime() > Date.now()
     ) {
-      throw new ConflictException(
+      throw new BusinessConflict(
         'The visit has not started yet, so it cannot be completed.',
       );
     }
     const text = summary.trim();
     if (!text) {
-      throw new ConflictException(
+      throw new BusinessConflict(
         'Say what was done: a completed visit needs a summary.',
       );
     }
@@ -213,6 +225,7 @@ export class SiteVisitWorkService {
         completedAt: new Date().toISOString(),
         completedBy: actorId,
         completionSummary: text,
+        outcome,
       })
       .where(eq(siteVisits.id, visit.id));
     await tx.insert(siteVisitEvents).values({
@@ -233,12 +246,12 @@ export class SiteVisitWorkService {
     body: string,
   ) {
     if (visit.status !== 'confirmed' && visit.status !== 'completed') {
-      throw new ConflictException(
+      throw new BusinessConflict(
         'Notes can be added once a visit is confirmed.',
       );
     }
     const text = body.trim();
-    if (!text) throw new ConflictException('Write the note first.');
+    if (!text) throw new BusinessConflict('Write the note first.');
     const id = randomUUID();
     await tx
       .insert(siteVisitNotes)
@@ -299,7 +312,7 @@ export class SiteVisitWorkService {
       .from(siteVisits)
       .where(
         and(
-          eq(siteVisits.technicianId, userId),
+          this.goingTo(this.db, userId),
           inArray(siteVisits.status, ['confirmed', 'completed']),
         ),
       )
@@ -336,7 +349,7 @@ export class SiteVisitWorkService {
   ) {
     return this.db.transaction(async (tx) => {
       const visit = await this.lockedMyVisit(tx, userId, visitId);
-      await this.complete(tx, visit, userId, body.summary);
+      await this.complete(tx, visit, userId, body);
       const [updated] = await tx
         .select()
         .from(siteVisits)
@@ -357,15 +370,7 @@ export class SiteVisitWorkService {
     storage: LocalPrivateStorage,
   ) {
     const visit = await this.lookupMyVisit(this.db, userId, visitId);
-    const existing = await this.db
-      .select({ id: siteVisitEvidence.id })
-      .from(siteVisitEvidence)
-      .where(eq(siteVisitEvidence.visitId, visit.id));
-    if (existing.length >= MAX_EVIDENCE) {
-      throw new ConflictException(
-        `A visit can have at most ${MAX_EVIDENCE} photos.`,
-      );
-    }
+    await this.ensureRoom(visit.id);
     return this.uploadEvidence(visit, userId, file, storage);
   }
 
@@ -383,7 +388,7 @@ export class SiteVisitWorkService {
         mimeType: file.mimeType,
       });
     } catch {
-      throw new ConflictException('Unsupported evidence file');
+      throw new BusinessConflict('Unsupported evidence file');
     }
     try {
       return await this.db.transaction(async (tx) => {
@@ -443,6 +448,18 @@ export class SiteVisitWorkService {
 
   // ---- company staff ----
 
+  private async ensureRoom(visitId: string): Promise<void> {
+    const existing = await this.db
+      .select({ id: siteVisitEvidence.id })
+      .from(siteVisitEvidence)
+      .where(eq(siteVisitEvidence.visitId, visitId));
+    if (existing.length >= MAX_EVIDENCE) {
+      throw new BusinessConflict(
+        `A visit can have at most ${MAX_EVIDENCE} photographs.`,
+      );
+    }
+  }
+
   private async companyVisit(
     tx: Tx,
     installationId: string,
@@ -492,7 +509,7 @@ export class SiteVisitWorkService {
         companyId,
         visitId,
       );
-      await this.complete(tx, visit, actorId, body.summary);
+      await this.complete(tx, visit, actorId, body);
       const [updated] = await tx
         .select()
         .from(siteVisits)

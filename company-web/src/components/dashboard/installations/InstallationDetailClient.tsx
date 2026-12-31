@@ -24,6 +24,8 @@ export function InstallationDetailClient({ installationId }: { installationId: s
   const [reloadKey, setReloadKey] = useState(0);
   /** A step the person chose to look at; otherwise the one being worked on is shown. */
   const [chosen, setChosen] = useState<string | null>(null);
+  /** Undefined until the crew has loaded. */
+  const [supervisor, setSupervisor] = useState<string | null>();
 
   useEffect(() => {
     if (!company) return;
@@ -84,7 +86,7 @@ export function InstallationDetailClient({ installationId }: { installationId: s
             {[installation.district, installation.capacityKwp && sizeOf(installation), `Accepted ${workDay(installation.createdAt)}`].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <TechnicianCard companyId={company.id} installationId={installationId} />
+        <TechnicianCard companyId={company.id} installationId={installationId} onSupervisor={setSupervisor} />
       </div>
 
       {error && (
@@ -151,6 +153,7 @@ export function InstallationDetailClient({ installationId }: { installationId: s
           installationId={installationId}
           step={shown}
           isCurrent={shown.id === current?.id}
+          supervisor={supervisor}
           events={history.filter((event) => event.milestoneId === shown.id)}
           submissions={installation.submissions.filter((item) => item.milestoneId === shown.id)}
           onChanged={() => {

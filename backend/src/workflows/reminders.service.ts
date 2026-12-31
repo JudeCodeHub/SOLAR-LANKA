@@ -14,6 +14,7 @@ import {
   quotationRevisions,
   quotations,
   requestDeliveries,
+  siteVisitHelpers,
   siteVisits,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
@@ -221,24 +222,42 @@ export async function remindConfirmedVisits(
     // The start time is in the key, so a rescheduled visit is reminded again.
     const stamp = startsAt.toISOString().replace(/[-:]/g, '').slice(0, 13);
 
-    const targets: Array<{
-      recipientId: string;
-      targetKind: string;
-      targetId: string;
-    }> = [
+    // The office may have booked the visit, so the customer comes from the job.
+    const [job] = await tx
+      .select({ customerId: quotationRequests.customerId })
+      .from(installations)
+      .innerJoin(
+        quotationRevisions,
+        eq(installations.acceptedRevisionId, quotationRevisions.id),
+      )
+      .innerJoin(quotations, eq(quotationRevisions.quotationId, quotations.id))
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .innerJoin(
+        quotationRequests,
+        eq(requestDeliveries.requestId, quotationRequests.id),
+      )
+      .where(eq(installations.id, visit.installationId));
+    const helpers = await tx
+      .select({ id: siteVisitHelpers.technicianId })
+      .from(siteVisitHelpers)
+      .where(eq(siteVisitHelpers.visitId, visit.id));
+    const targets = [
       {
-        recipientId: visit.requestedBy,
+        recipientId: job!.customerId,
         targetKind: 'installation',
         targetId: visit.installationId,
       },
+      ...[visit.technicianId, ...helpers.map((h) => h.id)]
+        .filter((id) => id !== null)
+        .map((id) => ({
+          recipientId: id,
+          targetKind: 'site_visit',
+          targetId: visit.id,
+        })),
     ];
-    if (visit.technicianId !== null) {
-      targets.push({
-        recipientId: visit.technicianId,
-        targetKind: 'site_visit',
-        targetId: visit.id,
-      });
-    }
     for (const target of targets) {
       sent += await send(
         tx,

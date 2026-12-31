@@ -5,28 +5,43 @@ import { RequireCompanyPermission } from '../companies/company-permission.decora
 import { CompanyPermissionGuard } from '../companies/company-permission.guard.js';
 import type { CompanyMembership } from '../companies/company-permission.guard.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
-import { PaginationSchema } from '../common/pagination.js';
-import type { PaginationParams } from '../common/pagination.js';
 import { Action, Scope } from '../permissions/permissions.js';
+import {
+  AvailabilityQuerySchema,
+  CalendarQuerySchema,
+} from './site-visits.schemas.js';
+import type {
+  AvailabilityQuery,
+  CalendarQuery,
+} from './site-visits.schemas.js';
 import { SiteVisitsService } from './site-visits.service.js';
 
 /**
- * Flat, company-wide site-visits list — backs the standalone Site visits page.
- * Distinct from CompanySiteVisitsController, which is scoped under a specific
- * installation and handles confirm/propose/cancel.
+ * The company-wide dispatch calendar. Actions on one visit sit under its
+ * installation, in CompanySiteVisitsController.
  */
 @Controller('companies/:companyId/site-visits')
 @UseGuards(RequireLocalUserGuard, CompanyPermissionGuard)
 export class CompanySiteVisitsListController {
   constructor(private readonly siteVisits: SiteVisitsService) {}
 
-  @Get()
+  @Get('calendar')
   @Header('Cache-Control', 'no-store')
   @RequireCompanyPermission(Action.INSTALLATION_READ, Scope.COMPANY)
-  async companySiteVisitsList(
+  async calendar(
     @CurrentMembership() membership: CompanyMembership,
-    @Query({ schema: PaginationSchema }) pagination: PaginationParams,
+    @Query({ schema: CalendarQuerySchema }) query: CalendarQuery,
   ) {
-    return this.siteVisits.companyFlatList(membership.companyId, pagination);
+    return this.siteVisits.calendar(membership.companyId, query);
+  }
+
+  @Get('availability')
+  @Header('Cache-Control', 'no-store')
+  @RequireCompanyPermission(Action.INSTALLATION_READ, Scope.COMPANY)
+  async availability(
+    @CurrentMembership() membership: CompanyMembership,
+    @Query({ schema: AvailabilityQuerySchema }) query: AvailabilityQuery,
+  ) {
+    return this.siteVisits.busyTechnicians(membership.companyId, query);
   }
 }

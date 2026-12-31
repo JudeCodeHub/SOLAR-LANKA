@@ -1,19 +1,27 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, count, desc, eq } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import { pgError } from '../common/pg-error.js';
-import { pageResponse } from '../common/pagination.js';
-import type { PaginationParams } from '../common/pagination.js';
 import * as schema from '../db/schema/index.js';
 import {
+  appUsers,
   installationAssignments,
   installations,
   outboxEvents,
@@ -22,20 +30,30 @@ import {
   quotations,
   requestDeliveries,
   siteVisitEvents,
+  siteVisitHelpers,
   siteVisitSlots,
   siteVisits,
+  user,
 } from '../db/schema/index.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
 import { eligibleTechnician } from '../technicians/technicians.service.js';
-import { SlotError, validateSlots } from './site-visit-rules.js';
+import {
+  DEFAULT_TIMEZONE,
+  SlotError,
+  validateSlots,
+} from './site-visit-rules.js';
 import type { Slot, SlotInput } from './site-visit-rules.js';
 import { can } from './site-visit-states.js';
 import type { SiteVisitAction } from './site-visit-states.js';
 import type {
   Accept,
+  AvailabilityQuery,
+  Book,
+  CalendarQuery,
   Cancel,
   Confirm,
+  Move,
   Propose,
   Reschedule,
   SiteVisitCreate,
@@ -65,8 +83,13 @@ export class SiteVisitsService {
       createdAt: visit.createdAt,
       confirmedStartsAt: visit.confirmedStartsAt,
       confirmedEndsAt: visit.confirmedEndsAt,
+      purpose: visit.purpose,
+      outcome: visit.outcome,
+      completedAt: visit.completedAt,
       // Only company staff are told which technician; the customer sees the time.
       technicianId: staff ? visit.technicianId : null,
+      helperIds: staff ? await this.helpers(tx, visit.id) : [],
+      completionSummary: staff ? visit.completionSummary : null,
       slots: slots.map((slot) => ({
         id: slot.id,
         kind: slot.kind,
@@ -75,6 +98,146 @@ export class SiteVisitsService {
         endsAt: slot.endsAt,
       })),
     };
+  }
+
+  private async helpers(tx: Tx, visitId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ id: siteVisitHelpers.technicianId })
+      .from(siteVisitHelpers)
+      .where(eq(siteVisitHelpers.visitId, visitId));
+    return rows.map((row) => row.id);
+  }
+
+  /** Who already has a confirmed visit during this time, as lead or helper. */
+  private async busyIds(
+    tx: Tx,
+    companyId: string,
+    startsAt: string,
+    endsAt: string,
+    excludeVisitId?: string,
+  ): Promise<Set<string>> {
+    const rows = await tx
+      .select({
+        lead: siteVisits.technicianId,
+        helper: siteVisitHelpers.technicianId,
+      })
+      .from(siteVisits)
+      .innerJoin(installations, eq(siteVisits.installationId, installations.id))
+      .innerJoin(
+        quotationRevisions,
+        eq(installations.acceptedRevisionId, quotationRevisions.id),
+      )
+      .innerJoin(quotations, eq(quotationRevisions.quotationId, quotations.id))
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .leftJoin(siteVisitHelpers, eq(siteVisitHelpers.visitId, siteVisits.id))
+      .where(
+        and(
+          eq(requestDeliveries.companyId, companyId),
+          eq(siteVisits.status, 'confirmed'),
+          lt(siteVisits.confirmedStartsAt, endsAt),
+          gt(siteVisits.confirmedEndsAt, startsAt),
+          excludeVisitId ? ne(siteVisits.id, excludeVisitId) : undefined,
+        ),
+      );
+    return new Set(
+      rows.flatMap((row) => [row.lead, row.helper]).filter((id) => id !== null),
+    );
+  }
+
+  /**
+   * Refuse if anyone going is already booked. The lock makes two bookings for
+   * one company take turns, since helpers are not covered by the database rule.
+   * One house cannot receive two visits at once either.
+   */
+  private async ensureFree(
+    tx: Tx,
+    companyId: string,
+    installationId: string,
+    technicianIds: string[],
+    startsAt: string,
+    endsAt: string,
+    excludeVisitId?: string,
+  ): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`site_visits:${companyId}`}))`,
+    );
+    const [sameHouse] = await tx
+      .select({ id: siteVisits.id })
+      .from(siteVisits)
+      .where(
+        and(
+          eq(siteVisits.installationId, installationId),
+          eq(siteVisits.status, 'confirmed'),
+          lt(siteVisits.confirmedStartsAt, endsAt),
+          gt(siteVisits.confirmedEndsAt, startsAt),
+          excludeVisitId ? ne(siteVisits.id, excludeVisitId) : undefined,
+        ),
+      )
+      .limit(1);
+    if (sameHouse) {
+      throw new BusinessConflict(
+        'This customer already has a visit at that time.',
+      );
+    }
+    const busy = await this.busyIds(
+      tx,
+      companyId,
+      startsAt,
+      endsAt,
+      excludeVisitId,
+    );
+    if (technicianIds.some((id) => busy.has(id))) {
+      throw new BusinessConflict(
+        'A selected technician already has a visit at that time.',
+      );
+    }
+  }
+
+  /** The lead first, then the helpers, each checked and free. */
+  private async crewFor(
+    tx: Tx,
+    companyId: string,
+    installationId: string,
+    lead: string,
+    helperIds: string[],
+    startsAt: string,
+    endsAt: string,
+    excludeVisitId?: string,
+  ) {
+    const helpers = [...new Set(helperIds)].filter((id) => id !== lead);
+    for (const id of [lead, ...helpers]) {
+      await eligibleTechnician(tx, companyId, id);
+    }
+    await this.ensureFree(
+      tx,
+      companyId,
+      installationId,
+      [lead, ...helpers],
+      startsAt,
+      endsAt,
+      excludeVisitId,
+    );
+    return helpers;
+  }
+
+  private async setHelpers(
+    tx: Tx,
+    visit: SiteVisitRow,
+    helperIds: string[],
+    by: string,
+  ): Promise<void> {
+    await tx
+      .delete(siteVisitHelpers)
+      .where(eq(siteVisitHelpers.visitId, visit.id));
+    for (const technicianId of helperIds) {
+      await tx
+        .insert(siteVisitHelpers)
+        .values({ visitId: visit.id, technicianId });
+      await this.assign(tx, visit.installationId, technicianId, by);
+    }
   }
 
   private async list(tx: Tx, installationId: string, staff: boolean) {
@@ -90,8 +253,7 @@ export class SiteVisitsService {
     try {
       return validateSlots(inputs, zone, new Date());
     } catch (error) {
-      if (error instanceof SlotError)
-        throw new ConflictException(error.message);
+      if (error instanceof SlotError) throw new BusinessConflict(error.message);
       throw error;
     }
   }
@@ -165,6 +327,21 @@ export class SiteVisitsService {
       .onConflictDoNothing({ target: outboxEvents.eventKey });
   }
 
+  private async cancelledEvent(
+    tx: Tx,
+    visit: SiteVisitRow,
+    actorId: string,
+  ): Promise<void> {
+    await tx.insert(outboxEvents).values({
+      id: randomUUID(),
+      eventKey: `site_visit.cancelled:${visit.id}`,
+      eventType: 'site_visit.cancelled',
+      aggregateKind: 'site_visit',
+      aggregateId: visit.id,
+      payload: { version: 1, visitId: visit.id, actorId },
+    });
+  }
+
   /** Write the confirmation; the database refuses a technician double-booking, even in a race. */
   private async flushOrClash<T>(
     action: () => Promise<T>,
@@ -178,7 +355,7 @@ export class SiteVisitsService {
         pg?.code === '23P01' &&
         pg.constraint === 'ex_site_visits_technician_overlap'
       ) {
-        throw new ConflictException(message);
+        throw new BusinessConflict(message);
       }
       throw error;
     }
@@ -205,7 +382,7 @@ export class SiteVisitsService {
 
   private require(action: SiteVisitAction, visit: SiteVisitRow): void {
     if (!can(action, visit.status)) {
-      throw new ConflictException(
+      throw new BusinessConflict(
         `This visit is ${visit.status.replaceAll('_', ' ')}, so that cannot be done.`,
       );
     }
@@ -270,11 +447,12 @@ export class SiteVisitsService {
           requestedBy: userId,
           timezone: body.timezone,
           note,
+          purpose: body.purpose,
           status: 'requested',
         });
       } catch (error) {
         if (pgError(error)?.code === '23505') {
-          throw new ConflictException(
+          throw new BusinessConflict(
             'A site visit is already waiting for a response.',
           );
         }
@@ -326,10 +504,20 @@ export class SiteVisitsService {
         );
       if (!slot) throw new NotFoundException();
       if (new Date(slot.startsAt).getTime() <= Date.now()) {
-        throw new ConflictException(
+        throw new BusinessConflict(
           'That slot has already started. Ask for new slots.',
         );
       }
+      const { companyId } = await this.companyOf(tx, installationId);
+      await this.ensureFree(
+        tx,
+        companyId,
+        installationId,
+        [visit.technicianId!],
+        slot.startsAt,
+        slot.endsAt,
+        visit.id,
+      );
       const before = visit.status;
       visit.status = 'confirmed';
       visit.confirmedStartsAt = slot.startsAt;
@@ -369,6 +557,7 @@ export class SiteVisitsService {
       const slots = this.checked(body.slots, visit.timezone);
       const before = visit.status;
       this.unconfirm(visit);
+      await this.setHelpers(tx, visit, [], userId);
       await this.clearSlots(tx, visit.id, 'proposed');
       await this.clearSlots(tx, visit.id, 'preferred');
       await this.addSlots(tx, visit.id, 'preferred', slots);
@@ -428,6 +617,7 @@ export class SiteVisitsService {
       before,
       body.reason?.trim() || null,
     );
+    await this.cancelledEvent(tx, visit, actorId);
     return this.view(tx, visit, staff);
   }
 
@@ -438,33 +628,20 @@ export class SiteVisitsService {
     return this.list(this.db, installationId, true);
   }
 
-  /** Flat, company-wide list across every installation — backs the standalone Site visits page. */
-  async companyFlatList(companyId: string, pagination: PaginationParams) {
-    const scope = eq(requestDeliveries.companyId, companyId);
-    const [{ value: total }] = await this.db
-      .select({ value: count() })
-      .from(siteVisits)
-      .innerJoin(
-        installations,
-        eq(siteVisits.installationId, installations.id),
-      )
-      .innerJoin(
-        quotationRevisions,
-        eq(installations.acceptedRevisionId, quotationRevisions.id),
-      )
-      .innerJoin(quotations, eq(quotationRevisions.quotationId, quotations.id))
-      .innerJoin(
-        requestDeliveries,
-        eq(quotations.deliveryId, requestDeliveries.id),
-      )
-      .where(scope);
+  /**
+   * The dispatch calendar: every request still to be answered and every booked
+   * visit, with the visits finished between two moments.
+   */
+  async calendar(companyId: string, { from, to }: CalendarQuery) {
     const rows = await this.db
-      .select()
+      .select({
+        visit: siteVisits,
+        customerName: user.name,
+        requirements: quotationRequests.requirements,
+        capacityKwp: quotationRevisions.capacityKwp,
+      })
       .from(siteVisits)
-      .innerJoin(
-        installations,
-        eq(siteVisits.installationId, installations.id),
-      )
+      .innerJoin(installations, eq(siteVisits.installationId, installations.id))
       .innerJoin(
         quotationRevisions,
         eq(installations.acceptedRevisionId, quotationRevisions.id),
@@ -478,23 +655,182 @@ export class SiteVisitsService {
         quotationRequests,
         eq(requestDeliveries.requestId, quotationRequests.id),
       )
-      .where(scope)
-      .orderBy(desc(siteVisits.createdAt), desc(siteVisits.id))
-      .limit(pagination.limit)
-      .offset(pagination.offset);
+      .leftJoin(appUsers, eq(appUsers.id, quotationRequests.customerId))
+      .leftJoin(user, eq(user.id, appUsers.clerkSubject))
+      .where(
+        and(
+          eq(requestDeliveries.companyId, companyId),
+          or(
+            // Everything still open, whichever week it falls in.
+            inArray(siteVisits.status, [
+              'requested',
+              'alternatives_offered',
+              'confirmed',
+            ]),
+            and(
+              eq(siteVisits.status, 'completed'),
+              gte(siteVisits.confirmedStartsAt, from),
+              lt(siteVisits.confirmedStartsAt, to),
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(siteVisits.createdAt), desc(siteVisits.id));
 
-    const items = await Promise.all(
-      rows.map(async (row) => {
-        const view = await this.view(this.db, row.site_visits, true);
-        return {
-          ...view,
-          district:
-            (row.quotation_requests.requirements as { district: string })
-              .district ?? null,
-        };
-      }),
+    return Promise.all(
+      rows.map(async (row) => ({
+        ...(await this.view(this.db, row.visit, true)),
+        customerName: row.customerName ?? null,
+        district: (row.requirements as { district?: string }).district ?? null,
+        capacityKwp: row.capacityKwp,
+      })),
     );
-    return pageResponse(pagination, total, items);
+  }
+
+  async busyTechnicians(companyId: string, query: AvailabilityQuery) {
+    const busy = await this.busyIds(
+      this.db,
+      companyId,
+      query.startsAt,
+      query.endsAt,
+      query.excludeVisitId,
+    );
+    return { busy: [...busy] };
+  }
+
+  private async companyOf(tx: Tx, installationId: string) {
+    const [row] = await tx
+      .select({ companyId: requestDeliveries.companyId })
+      .from(installations)
+      .innerJoin(
+        quotationRevisions,
+        eq(installations.acceptedRevisionId, quotationRevisions.id),
+      )
+      .innerJoin(quotations, eq(quotationRevisions.quotationId, quotations.id))
+      .innerJoin(
+        requestDeliveries,
+        eq(quotations.deliveryId, requestDeliveries.id),
+      )
+      .where(eq(installations.id, installationId));
+    return row!;
+  }
+
+  private officeTime(body: { startsAt: string; endsAt: string }, zone: string) {
+    try {
+      const [slot] = validateSlots([body], zone, new Date(), 0);
+      return {
+        startsAt: slot!.startsAt.toISOString(),
+        endsAt: slot!.endsAt.toISOString(),
+      };
+    } catch (error) {
+      if (error instanceof SlotError)
+        throw new BusinessConflict(
+          error.message.replace(/^Slot 1: it/, 'The visit'),
+        );
+      throw error;
+    }
+  }
+
+  async bookVisit(
+    installationId: string,
+    companyId: string,
+    actorId: string,
+    body: Book,
+  ) {
+    const time = this.officeTime(body, DEFAULT_TIMEZONE);
+    return this.db.transaction(async (tx) => {
+      await installationForScope(tx, installationId, {
+        companyId,
+        lock: true,
+      });
+      const helpers = await this.crewFor(
+        tx,
+        companyId,
+        installationId,
+        body.technicianId,
+        body.helperIds,
+        time.startsAt,
+        time.endsAt,
+      );
+      const id = randomUUID();
+      await this.flushOrClash(
+        () =>
+          tx.insert(siteVisits).values({
+            id,
+            installationId,
+            requestedBy: actorId,
+            status: 'confirmed',
+            purpose: body.purpose,
+            timezone: DEFAULT_TIMEZONE,
+            note: body.note?.trim() || null,
+            technicianId: body.technicianId,
+            confirmedStartsAt: time.startsAt,
+            confirmedEndsAt: time.endsAt,
+          }),
+        'A selected technician already has a visit at that time.',
+      );
+      const [visit] = await tx
+        .select()
+        .from(siteVisits)
+        .where(eq(siteVisits.id, id));
+      await this.assign(tx, installationId, body.technicianId, actorId);
+      await this.setHelpers(tx, visit!, helpers, actorId);
+      await this.record(tx, visit!, actorId, 'booked', null);
+      await this.confirmedEvent(tx, visit!);
+      return this.view(tx, visit!, true);
+    });
+  }
+
+  /** Change the time or the people of a confirmed visit, keeping the reason. */
+  async moveVisit(
+    installationId: string,
+    visitId: string,
+    companyId: string,
+    actorId: string,
+    body: Move,
+  ) {
+    return this.db.transaction(async (tx) => {
+      const visit = await this.companyVisit(
+        tx,
+        installationId,
+        companyId,
+        visitId,
+      );
+      if (visit.status !== 'confirmed') {
+        throw new BusinessConflict('Only a confirmed visit can be moved.');
+      }
+      const time = this.officeTime(body, visit.timezone);
+      const helpers = await this.crewFor(
+        tx,
+        companyId,
+        installationId,
+        body.technicianId,
+        body.helperIds,
+        time.startsAt,
+        time.endsAt,
+        visit.id,
+      );
+      visit.technicianId = body.technicianId;
+      visit.confirmedStartsAt = time.startsAt;
+      visit.confirmedEndsAt = time.endsAt;
+      await this.flushOrClash(
+        () =>
+          tx
+            .update(siteVisits)
+            .set({
+              technicianId: visit.technicianId,
+              confirmedStartsAt: time.startsAt,
+              confirmedEndsAt: time.endsAt,
+            })
+            .where(eq(siteVisits.id, visit.id)),
+        'A selected technician already has a visit at that time.',
+      );
+      await this.assign(tx, installationId, body.technicianId, actorId);
+      await this.setHelpers(tx, visit, helpers, actorId);
+      await this.record(tx, visit, actorId, 'moved', visit.status, body.reason);
+      await this.confirmedEvent(tx, visit);
+      return this.view(tx, visit, true);
+    });
   }
 
   private async companyVisit(
@@ -534,18 +870,24 @@ export class SiteVisitsService {
         );
       if (!slot) throw new NotFoundException();
       if (new Date(slot.startsAt).getTime() <= Date.now()) {
-        throw new ConflictException(
+        throw new BusinessConflict(
           'That slot has already started. Offer other slots instead.',
         );
       }
-      const technician = await eligibleTechnician(
+      const helpers = await this.crewFor(
         tx,
         companyId,
+        installationId,
         body.technicianId,
+        body.helperIds,
+        slot.startsAt,
+        slot.endsAt,
+        visit.id,
       );
       const before = visit.status;
       visit.status = 'confirmed';
-      visit.technicianId = technician.id;
+      visit.purpose = body.purpose ?? visit.purpose;
+      visit.technicianId = body.technicianId;
       visit.confirmedStartsAt = slot.startsAt;
       visit.confirmedEndsAt = slot.endsAt;
       await this.flushOrClash(
@@ -554,6 +896,7 @@ export class SiteVisitsService {
             .update(siteVisits)
             .set({
               status: visit.status,
+              purpose: visit.purpose,
               technicianId: visit.technicianId,
               confirmedStartsAt: visit.confirmedStartsAt,
               confirmedEndsAt: visit.confirmedEndsAt,
@@ -561,7 +904,8 @@ export class SiteVisitsService {
             .where(eq(siteVisits.id, visit.id)),
         'That technician already has a confirmed visit at that time. Choose another.',
       );
-      await this.assign(tx, installationId, technician.id, actorId);
+      await this.assign(tx, installationId, body.technicianId, actorId);
+      await this.setHelpers(tx, visit, helpers, actorId);
       await this.record(tx, visit, actorId, 'confirmed', before);
       await this.confirmedEvent(tx, visit);
       return this.view(tx, visit, true);
@@ -591,6 +935,7 @@ export class SiteVisitsService {
       );
       const before = visit.status;
       this.unconfirm(visit);
+      await this.setHelpers(tx, visit, [], actorId);
       await this.clearSlots(tx, visit.id, 'proposed');
       await this.addSlots(tx, visit.id, 'proposed', slots);
       visit.status = 'alternatives_offered';

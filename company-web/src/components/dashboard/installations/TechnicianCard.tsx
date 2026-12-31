@@ -10,7 +10,16 @@ import { getAuthToken } from "@/lib/auth-client";
 
 const nameOf = (technician: Technician | undefined) => technician?.name ?? technician?.email ?? "Former technician";
 
-export function TechnicianCard({ companyId, installationId }: { companyId: string; installationId: string }) {
+export function TechnicianCard({
+  companyId,
+  installationId,
+  onSupervisor,
+}: {
+  companyId: string;
+  installationId: string;
+  /** Reports the supervisor's name, or null when there is none. */
+  onSupervisor: (name: string | null) => void;
+}) {
   const confirm = useConfirm();
   const [team, setTeam] = useState<Technician[]>([]);
   const [crew, setCrew] = useState<{ userId: string; isSupervisor: boolean }[] | null>(null);
@@ -26,6 +35,8 @@ export function TechnicianCard({ companyId, installationId }: { companyId: strin
         if (cancelled) return;
         setTeam(people);
         setCrew(rows.map((row) => ({ userId: row.technicianId, isSupervisor: row.isSupervisor })));
+        const supervisor = rows.find((row) => row.isSupervisor);
+        onSupervisor(supervisor ? nameOf(people.find((person) => person.userId === supervisor.technicianId)) : null);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load technicians.");
@@ -33,7 +44,7 @@ export function TechnicianCard({ companyId, installationId }: { companyId: strin
     return () => {
       cancelled = true;
     };
-  }, [companyId, installationId, reloadKey]);
+  }, [companyId, installationId, reloadKey, onSupervisor]);
 
   async function change(work: () => Promise<unknown>, failure: string) {
     if (busy) return;

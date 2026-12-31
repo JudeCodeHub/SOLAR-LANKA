@@ -30,7 +30,10 @@ import {
 } from './installation-milestones.js';
 import { installationForScope } from './installation-scope.js';
 import type { Tx } from './installation-scope.js';
-import { milestoneOutboxEvent } from './installations.service.js';
+import {
+  milestoneOutboxEvent,
+  startNextStep,
+} from './installations.service.js';
 
 export const MAX_PHOTOS = 6;
 
@@ -49,7 +52,11 @@ export class InstallationSubmissionsService {
   ) {}
 
   /** Only this job's supervisor, while still an active technician of the company. */
-  private async assertSupervisor(tx: Tx, installationId: string, userId: string) {
+  private async assertSupervisor(
+    tx: Tx,
+    installationId: string,
+    userId: string,
+  ) {
     const [row] = await tx
       .select({ isSupervisor: installationAssignments.isSupervisor })
       .from(installations)
@@ -264,6 +271,7 @@ export class InstallationSubmissionsService {
             installationId,
           ),
         );
+      await startNextStep(tx, step, actorId);
       return { id: submission.id, status: 'approved' };
     });
   }

@@ -124,9 +124,7 @@ describe('SiteVisitsService', () => {
     await db
       .delete(installationAssignments)
       .where(eq(installationAssignments.installationId, installationId));
-    await db
-      .delete(installations)
-      .where(eq(installations.id, installationId));
+    await db.delete(installations).where(eq(installations.id, installationId));
     await db
       .update(quotationRevisions)
       .set({ status: 'draft' })
@@ -155,22 +153,23 @@ describe('SiteVisitsService', () => {
       timezone: 'Asia/Colombo',
       slots: [daytimeSlot(3)],
       note: 'Morning preferred',
+      purpose: 'survey',
     });
     expect(visit).toMatchObject({ installationId, status: 'requested' });
     expect(visit.slots).toHaveLength(1);
     visitId = visit.id;
   });
 
-  it('lists the visit in the company-wide flat Site visits list', async () => {
-    const list = await service.companyFlatList(companyId, {
-      limit: 20,
-      offset: 0,
+  it('lists a waiting request on the dispatch calendar', async () => {
+    const items = await service.calendar(companyId, {
+      from: new Date().toISOString(),
+      to: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     });
-    const entry = list.items.find((item) => item.id === visitId);
-    expect(entry).toMatchObject({
+    expect(items.find((item) => item.id === visitId)).toMatchObject({
       installationId,
       status: 'requested',
       district: 'Galle',
+      purpose: 'survey',
     });
   });
 
@@ -182,12 +181,15 @@ describe('SiteVisitsService', () => {
       visitId,
       companyId,
       technicianId,
-      { slotId: preferredSlot.id, technicianId },
+      { slotId: preferredSlot.id, technicianId, helperIds: [] },
     );
     expect(confirmed).toMatchObject({ status: 'confirmed', technicianId });
 
     const customerView = await service.myVisits(installationId, customerId);
-    expect(customerView[0]).toMatchObject({ status: 'confirmed', technicianId: null });
+    expect(customerView[0]).toMatchObject({
+      status: 'confirmed',
+      technicianId: null,
+    });
   });
 
   it('refuses to confirm an already-confirmed visit a second time', async () => {
@@ -197,6 +199,7 @@ describe('SiteVisitsService', () => {
       service.confirmVisit(installationId, visitId, companyId, technicianId, {
         slotId,
         technicianId,
+        helperIds: [],
       }),
     ).rejects.toThrow();
   });
