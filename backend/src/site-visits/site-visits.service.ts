@@ -2,7 +2,19 @@ import { randomUUID } from 'node:crypto';
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq, gt, gte, lt, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  gt,
+  gte,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
@@ -21,6 +33,7 @@ import {
   siteVisitHelpers,
   siteVisits,
   user,
+  companyMemberships,
 } from '../db/schema/index.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
@@ -68,6 +81,7 @@ export class SiteVisitsService {
               )
             : [],
           Date.now(),
+          await this.removed(tx, [visit.technicianId, ...helperIds]),
         )
       : [];
     return {
@@ -90,6 +104,22 @@ export class SiteVisitsService {
       helperIds,
       completionSummary: staff ? visit.completionSummary : null,
     };
+  }
+
+  /** Those booked on a visit whose access has since been removed. */
+  private async removed(tx: Tx, crew: (string | null)[]): Promise<string[]> {
+    const ids = crew.filter((id) => id !== null);
+    if (!ids.length) return [];
+    const rows = await tx
+      .select({ id: companyMemberships.userId })
+      .from(companyMemberships)
+      .where(
+        and(
+          inArray(companyMemberships.userId, ids),
+          eq(companyMemberships.status, 'suspended'),
+        ),
+      );
+    return rows.map((row) => row.id);
   }
 
   private async helpers(tx: Tx, visitId: string): Promise<string[]> {

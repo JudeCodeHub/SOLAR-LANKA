@@ -8,6 +8,7 @@ import * as schema from '../db/schema/index.js';
 /** Ported from the FastAPI backend's `app/services/audit.py`. */
 export enum AuditAction {
   MEMBERSHIP_ASSIGNED = 'membership.assigned',
+  MEMBERSHIP_REMOVED = 'membership.removed',
   INVITE_CREATED = 'invite.created',
   INVITE_REVOKED = 'invite.revoked',
   COMPANY_CREATED = 'company.created',

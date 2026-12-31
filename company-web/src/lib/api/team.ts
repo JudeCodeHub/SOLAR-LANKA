@@ -1,50 +1,54 @@
 import { apiFetch } from "./client";
+import type { VisitPurpose } from "./site-visits";
 
-export type MembershipRole = "company_admin" | "sales" | "technician";
-export type MembershipStatus = "active" | "suspended";
-export type InviteStatus = "active" | "used" | "revoked" | "expired";
+export type TeamVisit = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  purpose: VisitPurpose;
+  includesInstallation: boolean;
+  customerName: string;
+  district: string | null;
+  lead: boolean;
+};
 
-export type Member = {
+export type TeamLeave = { id: string; technicianId: string; startsOn: string; endsOn: string };
+
+export type Technician = {
   userId: string;
-  role: MembershipRole;
-  status: MembershipStatus;
-  createdAt: string;
+  name: string;
+  mobile: string | null;
+  joinedAt: string;
+  visits: TeamVisit[];
+  leave: TeamLeave[];
+};
+
+export type Invitation = {
+  id: string;
   name: string | null;
-  email: string | null;
-};
-
-export type Invite = {
-  id: string;
-  codeHint: string;
-  status: InviteStatus;
-  expiresAt: string;
+  mobile: string | null;
   createdAt: string;
-};
-
-export type NewInvite = {
-  id: string;
-  code: string;
   expiresAt: string;
+  expired: boolean;
 };
 
-export function listTeamMembers(companyId: string, token: string | null) {
-  return apiFetch<Member[]>(`/companies/${companyId}/members`, { token });
+export type Team = { technicians: Technician[]; invited: Invitation[] };
+
+/** The code is only ever returned here; the server keeps a hash of it. */
+export type NewInvite = { id: string; code: string; expiresAt: string };
+
+export function getTeam(companyId: string, token: string | null) {
+  return apiFetch<Team>(`/companies/${companyId}/team`, { token });
 }
 
-export function listTeamInvites(companyId: string, token: string | null) {
-  return apiFetch<Invite[]>(`/companies/${companyId}/invites`, { token });
-}
-
-export function createTeamInvite(companyId: string, token: string | null) {
-  return apiFetch<NewInvite>(`/companies/${companyId}/invites`, {
-    method: "POST",
-    token,
-  });
+export function createTeamInvite(companyId: string, body: { name: string; mobile: string }, token: string | null) {
+  return apiFetch<NewInvite>(`/companies/${companyId}/invites`, { method: "POST", body, token });
 }
 
 export function revokeTeamInvite(companyId: string, inviteId: string, token: string | null) {
-  return apiFetch<void>(`/companies/${companyId}/invites/${inviteId}`, {
-    method: "DELETE",
-    token,
-  });
+  return apiFetch<void>(`/companies/${companyId}/invites/${inviteId}`, { method: "DELETE", token });
+}
+
+export function removeTechnician(companyId: string, userId: string, token: string | null) {
+  return apiFetch<void>(`/companies/${companyId}/members/${userId}`, { method: "DELETE", token });
 }

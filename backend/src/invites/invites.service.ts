@@ -14,6 +14,7 @@ import {
   user as userTable,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
+import type { InviteCreate } from './invites.schemas.js';
 
 // No 0, O, 1, I or L, so a code read aloud or copied by hand is not misread.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -45,7 +46,11 @@ export class InvitesService {
     @InjectDrizzle() private readonly db: NodePgDatabase<typeof schema>,
   ) {}
 
-  async createInvite(companyId: string, actorUserId: string) {
+  async createInvite(
+    companyId: string,
+    actorUserId: string,
+    person?: InviteCreate,
+  ) {
     const now = new Date();
     return this.db.transaction(async (tx) => {
       const [{ value: openInvites }] = await tx
@@ -62,6 +67,7 @@ export class InvitesService {
       if (openInvites >= MAX_OPEN_INVITES) {
         throw new BusinessConflict('Too many open invites. Revoke one first.');
       }
+      if (person) await this.assertNewMobile(tx, companyId, person.mobile, now);
       const code = Array.from(
         { length: CODE_LENGTH },
         () => ALPHABET[randomInt(ALPHABET.length)],
@@ -73,6 +79,7 @@ export class InvitesService {
         companyId,
         codeHash: hashCode(code),
         codeHint: code.slice(-4),
+        ...person,
         createdBy: actorUserId,
         expiresAt: expiresAt.toISOString(),
       });
@@ -90,6 +97,40 @@ export class InvitesService {
     });
   }
 
+  /** One open invitation or active technician per number. */
+  private async assertNewMobile(
+    tx: NodePgDatabase<typeof schema>,
+    companyId: string,
+    mobile: string,
+    now: Date,
+  ) {
+    const [invited] = await tx
+      .select({ id: companyInvites.id })
+      .from(companyInvites)
+      .where(
+        and(
+          eq(companyInvites.companyId, companyId),
+          eq(companyInvites.mobile, mobile),
+          isNull(companyInvites.usedAt),
+          isNull(companyInvites.revokedAt),
+          gt(companyInvites.expiresAt, now.toISOString()),
+        ),
+      );
+    const [member] = await tx
+      .select({ id: companyMemberships.id })
+      .from(companyMemberships)
+      .where(
+        and(
+          eq(companyMemberships.companyId, companyId),
+          eq(companyMemberships.mobile, mobile),
+          eq(companyMemberships.status, 'active'),
+        ),
+      );
+    if (invited || member) {
+      throw new BusinessConflict('This mobile number is already on the team.');
+    }
+  }
+
   async listInvites(companyId: string) {
     const now = new Date();
     const rows = await this.db
@@ -100,6 +141,8 @@ export class InvitesService {
       .limit(50);
     return rows.map((row) => ({
       id: row.id,
+      name: row.name,
+      mobile: row.mobile,
       codeHint: row.codeHint,
       status: statusOf(row, now),
       expiresAt: row.expiresAt,
@@ -147,6 +190,7 @@ export class InvitesService {
         userId: companyMemberships.userId,
         role: companyMemberships.role,
         status: companyMemberships.status,
+        mobile: companyMemberships.mobile,
         createdAt: companyMemberships.createdAt,
         name: userTable.name,
         email: userTable.email,
@@ -160,6 +204,7 @@ export class InvitesService {
       userId: row.userId,
       role: row.role,
       status: row.status,
+      mobile: row.mobile,
       createdAt: row.createdAt,
       name: row.name ?? null,
       email: row.email ?? null,
@@ -176,23 +221,38 @@ export class InvitesService {
       if (!invite || statusOf(invite, new Date()) !== 'active') {
         throw new NotFoundException('This invite code is not valid.');
       }
-      const [{ value: belongs }] = await tx
-        .select({ value: count() })
+      const [existing] = await tx
+        .select()
         .from(companyMemberships)
         .where(eq(companyMemberships.userId, userId));
-      if (belongs > 0) {
+      if (
+        existing &&
+        (existing.companyId !== invite.companyId ||
+          existing.status === 'active')
+      ) {
         throw new BusinessConflict(
           'This account already belongs to a company.',
         );
       }
-      const membershipId = randomUUID();
-      await tx.insert(companyMemberships).values({
-        id: membershipId,
-        userId,
-        companyId: invite.companyId,
+      const membershipId = existing?.id ?? randomUUID();
+      const joined = {
         role: invite.role,
         status: 'active',
-      });
+        mobile: invite.mobile,
+      };
+      if (existing) {
+        await tx
+          .update(companyMemberships)
+          .set(joined)
+          .where(eq(companyMemberships.id, membershipId));
+      } else {
+        await tx.insert(companyMemberships).values({
+          id: membershipId,
+          userId,
+          companyId: invite.companyId,
+          ...joined,
+        });
+      }
       await tx
         .update(companyInvites)
         .set({ usedAt: new Date().toISOString(), usedBy: userId })

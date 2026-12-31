@@ -1,5 +1,5 @@
 /** Why a visit needs the office. Worked out from the visit, so nothing goes stale. */
-export type Attention = 'on_leave' | 'outcome_due';
+export type Attention = 'on_leave' | 'removed' | 'outcome_due';
 
 export type AttentionInput = {
   status: string;
@@ -32,12 +32,14 @@ export function attentionFor(
   visit: AttentionInput,
   leave: Leave[],
   now: number,
+  removed: string[] = [],
 ): Attention[] {
   if (visit.status !== 'confirmed' || !visit.confirmedStartsAt) return [];
   const found: Attention[] = [];
   const day = localDay(visit.confirmedStartsAt, visit.timezone);
   const crew = [visit.technicianId, ...visit.helperIds];
   if (crew.some((id) => id && onLeave(leave, id, day))) found.push('on_leave');
+  if (crew.some((id) => id && removed.includes(id))) found.push('removed');
   const ended = localDay(visit.confirmedEndsAt!, visit.timezone);
   if (ended < localDay(now, visit.timezone)) found.push('outcome_due');
   return found;

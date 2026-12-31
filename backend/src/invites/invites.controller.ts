@@ -1,10 +1,12 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   Header,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -15,24 +17,31 @@ import { CompanyPermissionGuard } from '../companies/company-permission.guard.js
 import type { CompanyMembership } from '../companies/company-permission.guard.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
 import { Action } from '../permissions/permissions.js';
+import { InviteCreateSchema } from './invites.schemas.js';
+import type { InviteCreate } from './invites.schemas.js';
 import { InvitesService } from './invites.service.js';
+import { TeamService } from './team.service.js';
 
 @Controller('companies/:companyId')
 @UseGuards(RequireLocalUserGuard, CompanyPermissionGuard)
 @RequireCompanyPermission(Action.MEMBERSHIP_MANAGE)
 export class InvitesController {
-  constructor(private readonly invites: InvitesService) {}
+  constructor(
+    private readonly invites: InvitesService,
+    private readonly team: TeamService,
+  ) {}
 
   @Post('invites')
   @Header('Cache-Control', 'no-store')
-  async createInvite(@CurrentMembership() membership: CompanyMembership) {
-    return this.invites.createInvite(membership.companyId, membership.userId);
-  }
-
-  @Get('invites')
-  @Header('Cache-Control', 'no-store')
-  async listInvites(@CurrentMembership() membership: CompanyMembership) {
-    return this.invites.listInvites(membership.companyId);
+  async createInvite(
+    @Body({ schema: InviteCreateSchema }) body: InviteCreate,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.invites.createInvite(
+      membership.companyId,
+      membership.userId,
+      body,
+    );
   }
 
   @Delete('invites/:inviteId')
@@ -48,9 +57,22 @@ export class InvitesController {
     );
   }
 
-  @Get('members')
+  @Get('team')
   @Header('Cache-Control', 'no-store')
-  async listMembers(@CurrentMembership() membership: CompanyMembership) {
-    return this.invites.listMembers(membership.companyId);
+  async list(@CurrentMembership() membership: CompanyMembership) {
+    return this.team.team(membership.companyId);
+  }
+
+  @Delete('members/:userId')
+  @HttpCode(204)
+  async removeTechnician(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    await this.team.removeTechnician(
+      membership.companyId,
+      userId,
+      membership.userId,
+    );
   }
 }
