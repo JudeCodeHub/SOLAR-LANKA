@@ -8,9 +8,7 @@ import type { VerifiedIdentity } from './verified-identity.js';
 /** Verifies a bearer token against Better Auth's own session store. */
 @Injectable()
 export class BetterAuthVerificationService {
-  constructor(
-    @Inject(BETTER_AUTH) private readonly auth: BetterAuthInstance,
-  ) {}
+  constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuthInstance) {}
 
   async verify(
     authorizationHeader: string | undefined,

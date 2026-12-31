@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { LeaveCard } from "@/components/dashboard/LeaveCard";
 import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -197,6 +198,8 @@ export default function TeamPage() {
           </div>
         )}
       </div>
+
+      <LeaveCard companyId={company.id} />
 
       {members.length === 0 ? (
         <div className="flex min-h-[16rem] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-amber-200 bg-white/60 px-6 py-16 text-center">

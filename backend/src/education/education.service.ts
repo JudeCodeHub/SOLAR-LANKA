@@ -204,16 +204,6 @@ export class EducationService {
     return row;
   }
 
-  private async locked(articleId: string): Promise<ArticleRow> {
-    const [row] = await this.db
-      .select()
-      .from(articles)
-      .where(eq(articles.id, articleId))
-      .for('update');
-    if (!row) throw new NotFoundException();
-    return row;
-  }
-
   async createCategory(body: CategoryWrite) {
     const id = randomUUID();
     try {

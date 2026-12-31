@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import {
   ConflictException,
   Injectable,
@@ -9,7 +7,6 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import { AuditAction, recordAudit } from '../common/audit.js';
 import * as schema from '../db/schema/index.js';
 import {
   appUsers,
@@ -22,11 +19,12 @@ import {
   quotationRevisions,
   quotations,
   requestDeliveries,
+  siteVisits,
   user as userTable,
 } from '../db/schema/index.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
-import type { AssignmentCreate } from './technicians.schemas.js';
+import { canSendFrom } from '../site-visits/visit-steps.js';
 
 /** Only an active technician of this company, with an active account, can be assigned. */
 export async function eligibleTechnician(
@@ -89,115 +87,6 @@ export class TechniciansService {
       );
   }
 
-  async assignTechnician(
-    installationId: string,
-    companyId: string,
-    actorId: string,
-    body: AssignmentCreate,
-  ) {
-    return this.db.transaction(async (tx) => {
-      await installationForScope(tx, installationId, {
-        companyId,
-        lock: true,
-      });
-      const technician = await eligibleTechnician(tx, companyId, body.userId);
-      const [existing] = await tx
-        .select({ id: installationAssignments.id })
-        .from(installationAssignments)
-        .where(
-          and(
-            eq(installationAssignments.installationId, installationId),
-            eq(installationAssignments.technicianId, technician.id),
-          ),
-        );
-      if (existing) {
-        throw new ConflictException(
-          'This technician is already assigned to the installation.',
-        );
-      }
-      const id = randomUUID();
-      await tx.insert(installationAssignments).values({
-        id,
-        installationId,
-        technicianId: technician.id,
-        assignedBy: actorId,
-      });
-      await recordAudit(tx, {
-        actorId,
-        companyId,
-        targetId: installationId,
-        action: AuditAction.INSTALLATION_TECHNICIAN_ASSIGNED,
-      });
-      const [row] = await tx
-        .select()
-        .from(installationAssignments)
-        .where(eq(installationAssignments.id, id));
-      return row!;
-    });
-  }
-
-  /** A job has one supervisor, so choosing one replaces the last. */
-  async makeSupervisor(
-    installationId: string,
-    technicianId: string,
-    companyId: string,
-  ): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      await installationForScope(tx, installationId, {
-        companyId,
-        lock: true,
-      });
-      await eligibleTechnician(tx, companyId, technicianId);
-      const onJob = eq(installationAssignments.installationId, installationId);
-      await tx
-        .update(installationAssignments)
-        .set({ isSupervisor: false })
-        .where(onJob);
-      const chosen = await tx
-        .update(installationAssignments)
-        .set({ isSupervisor: true })
-        .where(
-          and(onJob, eq(installationAssignments.technicianId, technicianId)),
-        )
-        .returning({ id: installationAssignments.id });
-      // Thrown inside the transaction, so the previous supervisor is kept.
-      if (chosen.length === 0) throw new NotFoundException();
-    });
-  }
-
-  async unassignTechnician(
-    installationId: string,
-    technicianId: string,
-    companyId: string,
-    actorId: string,
-  ): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      await installationForScope(tx, installationId, {
-        companyId,
-        lock: true,
-      });
-      const [row] = await tx
-        .select()
-        .from(installationAssignments)
-        .where(
-          and(
-            eq(installationAssignments.installationId, installationId),
-            eq(installationAssignments.technicianId, technicianId),
-          ),
-        );
-      if (!row) throw new NotFoundException();
-      await tx
-        .delete(installationAssignments)
-        .where(eq(installationAssignments.id, row.id));
-      await recordAudit(tx, {
-        actorId,
-        companyId,
-        targetId: installationId,
-        action: AuditAction.INSTALLATION_TECHNICIAN_UNASSIGNED,
-      });
-    });
-  }
-
   /** Installations assigned to this person where they still hold an active technician role. */
   private async assignedRows(userId: string, installationId?: string) {
     const conditions = [
@@ -213,7 +102,6 @@ export class TechniciansService {
         installation: installations,
         companyId: requestDeliveries.companyId,
         requirements: quotationRequests.requirements,
-        isSupervisor: installationAssignments.isSupervisor,
       })
       .from(installations)
       .innerJoin(
@@ -276,6 +164,16 @@ export class TechniciansService {
     if (rows.length === 0) throw new NotFoundException();
     const [row] = rows;
     const steps = await this.steps(row!.installation.id);
+    const led = await this.db
+      .select()
+      .from(siteVisits)
+      .where(
+        and(
+          eq(siteVisits.installationId, installationId),
+          eq(siteVisits.technicianId, userId),
+          eq(siteVisits.status, 'confirmed'),
+        ),
+      );
     // The latest proof sent for each step, so a return reason reaches the sender.
     const sent = await this.db
       .select({
@@ -296,7 +194,6 @@ export class TechniciansService {
     );
     return {
       id: row!.installation.id,
-      isSupervisor: row!.isSupervisor,
       companyId: row!.companyId,
       district: district(row!.requirements),
       createdAt: row!.installation.createdAt,
@@ -309,6 +206,9 @@ export class TechniciansService {
         position: step.position,
         kind: step.kind,
         status: step.status,
+        canUpload:
+          step.status === 'in_progress' &&
+          led.some((visit) => canSendFrom(visit, step.kind)),
       })),
     };
   }

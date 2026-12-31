@@ -11,6 +11,8 @@ import { CompanyQuotationsListController } from './company-quotations-list.contr
 import { CompanyQuotationsService } from './company-quotations.service.js';
 import { CustomerQuotationsController } from './customer-quotations.controller.js';
 import { CustomerQuotationsService } from './customer-quotations.service.js';
+import { RepairChargesController } from './repair-charges.controller.js';
+import { RepairChargesService } from './repair-charges.service.js';
 
 @Module({
   imports: [AuthModule, CompaniesModule, PermissionsModule],
@@ -19,12 +21,14 @@ import { CustomerQuotationsService } from './customer-quotations.service.js';
     CompanyQuotationsController,
     CompanyQuotationsListController,
     CustomerQuotationsController,
+    RepairChargesController,
   ],
   providers: [
     CompanyInboxService,
     CompanyPaymentsService,
     CompanyQuotationsService,
     CustomerQuotationsService,
+    RepairChargesService,
   ],
 })
 export class QuotationsModule {}

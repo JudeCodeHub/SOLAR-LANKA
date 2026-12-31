@@ -1,8 +1,6 @@
 import type { SiteVisitStatus } from "@/lib/api/site-visits";
 
 const STATUS_STYLES: Record<SiteVisitStatus, { label: string; className: string }> = {
-  requested: { label: "Requested", className: "bg-amber-100 text-amber-700" },
-  alternatives_offered: { label: "Awaiting customer", className: "bg-blue-50 text-blue-700" },
   confirmed: { label: "Confirmed", className: "bg-green-50 text-green-700" },
   cancelled: { label: "Cancelled", className: "bg-red-50 text-red-600" },
   completed: { label: "Completed", className: "bg-gray-100 text-gray-600" },

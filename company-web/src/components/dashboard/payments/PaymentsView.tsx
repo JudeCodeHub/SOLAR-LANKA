@@ -10,11 +10,12 @@ import { formatLkr } from "@/components/dashboard/quotation/quotation-draft";
 import type { DocumentData } from "@/components/dashboard/quotation/QuotationDocument";
 import { QuotationViewer } from "@/components/dashboard/quotation/QuotationViewer";
 import { ApiError } from "@/lib/api/client";
-import { getQuotationRevision, listCompanyQuotations, type QuotationListItem } from "@/lib/api/quotations";
+import { getQuotationRevision, listCompanyQuotations, listRepairCharges, type QuotationListItem, type RepairCharge } from "@/lib/api/quotations";
 import { getAuthToken } from "@/lib/auth-client";
 
 import { PaymentsDialog } from "./PaymentsDialog";
-import { paymentSummary, STATUS_LABEL, type PaymentStatus } from "./payment-summary";
+import { accountsOf } from "./accounts";
+import { STATUS_LABEL, type PaymentStatus } from "./payment-summary";
 import { StatusFilter, type StatusFilterValue } from "./StatusFilter";
 
 const STATUS_TONE: Record<PaymentStatus, string> = {
@@ -38,18 +39,21 @@ async function listAll(companyId: string) {
 export function PaymentsView() {
   const { company } = useDashboard();
   const [items, setItems] = useState<QuotationListItem[] | null>(null);
+  const [repairs, setRepairs] = useState<RepairCharge[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<StatusFilterValue>("all");
+  const [filter, setFilter] = useState<StatusFilterValue>("outstanding");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shown, setShown] = useState<{ item: QuotationListItem; data: DocumentData } | null>(null);
 
   useEffect(() => {
     if (!company) return;
     let cancelled = false;
-    listAll(company.id)
-      .then((result) => {
-        if (!cancelled) setItems(result);
+    Promise.all([listAll(company.id), listRepairCharges(company.id, getAuthToken())])
+      .then(([result, charges]) => {
+        if (cancelled) return;
+        setItems(result);
+        setRepairs(charges);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load quotations.");
@@ -87,13 +91,19 @@ export function PaymentsView() {
   }
 
   const needle = query.trim().toLowerCase();
-  const rows = items.map((item) => ({ item, sums: paymentSummary(item) }));
-  const visible = rows.filter(
-    ({ item, sums }) =>
-      (filter === "all" || sums.status === filter) &&
-      `${item.customerName ?? ""} ${item.district}`.toLowerCase().includes(needle),
+  const accounts = accountsOf(items, repairs);
+  const visible = accounts.filter(
+    (account) =>
+      (filter === "all" || (filter === "outstanding" ? account.status !== "paid" : account.status === filter)) &&
+      `${account.name} ${account.districts}`.toLowerCase().includes(needle),
   );
-  const selected = items.find((item) => item.quotationId === selectedId);
+  const selected = accounts.find((account) => account.customerId === selectedId);
+
+  async function reload() {
+    const [result, charges] = await Promise.all([listAll(company!.id), listRepairCharges(company!.id, getAuthToken())]);
+    setItems(result);
+    setRepairs(charges);
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -129,38 +139,35 @@ export function PaymentsView() {
               </tr>
             </thead>
             <tbody>
-              {visible.map(({ item, sums }, index) => {
-                const name = item.customerName ?? "Customer";
-                return (
-                  // The whole row is clickable; the name is the button for keyboard users.
-                  <tr key={item.quotationId} onClick={() => setSelectedId(item.quotationId)} className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-orange-50/60">
-                    <td className="py-2.5 pl-5 tabular-nums text-gray-500">{index + 1}</td>
-                    <td className="px-3 py-2.5">
-                      <button type="button" className="flex items-center gap-3 text-left">
-                        <CustomerAvatar name={name} image={item.customerImage} />
-                        <span>
-                          <span className="block font-semibold text-gray-900">{name}</span>
-                          <span className="block text-xs text-gray-500">{item.district}</span>
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-gray-900">{formatLkr(sums.total)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(sums.received)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(sums.due)}</td>
-                    <td className="px-5 py-2.5">
-                      <span className={`inline-block whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[sums.status]}`}>
-                        {STATUS_LABEL[sums.status]}
-                        {/* Loose comparison: also hidden when an older server sends no value at all. */}
-                        {sums.status === "due" && item.daysOverdue != null && ` · ${overdueText(item.daysOverdue)}`}
+              {visible.map((row, index) => (
+                // The whole row is clickable; the name is the button for keyboard users.
+                <tr key={row.customerId} onClick={() => setSelectedId(row.customerId)} className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-orange-50/60">
+                  <td className="py-2.5 pl-5 tabular-nums text-gray-500">{index + 1}</td>
+                  <td className="px-3 py-2.5">
+                    <button type="button" className="flex items-center gap-3 text-left">
+                      <CustomerAvatar name={row.name} image={row.image} />
+                      <span>
+                        <span className="block font-semibold text-gray-900">{row.name}</span>
+                        <span className="block text-xs text-gray-500">{row.districts}</span>
                       </span>
-                    </td>
-                  </tr>
-                );
-              })}
+                    </button>
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-gray-900">{formatLkr(row.total)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(row.received)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(row.due)}</td>
+                  <td className="px-5 py-2.5">
+                    <span className={`inline-block whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[row.status]}`}>
+                      {STATUS_LABEL[row.status]}
+                      {/* Loose comparison: also hidden when an older server sends no value at all. */}
+                      {row.status === "due" && row.daysOverdue != null && ` · ${overdueText(row.daysOverdue)}`}
+                    </span>
+                  </td>
+                </tr>
+              ))}
               {visible.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-5 py-10 text-center text-gray-500">
-                    No matching records.
+                    {filter === "outstanding" && !needle ? "No outstanding payments" : "No matching records"}
                   </td>
                 </tr>
               )}
@@ -171,13 +178,11 @@ export function PaymentsView() {
 
       {selected && (
         <PaymentsDialog
-          key={selected.quotationId}
+          key={selected.customerId}
           companyId={company.id}
-          item={selected}
-          onReceivedChange={(received) =>
-            setItems((prev) => prev!.map((item) => (item.quotationId === selected.quotationId ? { ...item, received } : item)))
-          }
-          onViewQuotation={() => void open(selected)}
+          account={selected}
+          onChanged={reload}
+          onViewQuotation={(item) => void open(item)}
           onClose={() => setSelectedId(null)}
         />
       )}

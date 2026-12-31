@@ -1,11 +1,55 @@
 "use client";
 
-import { CalendarClock, CircleHelp, Inbox, LayoutGrid, LogOut, Megaphone, Package, Users, Wrench, Wallet } from "lucide-react";
+import { CalendarClock, Inbox, LayoutGrid, LogOut, Megaphone, MessageSquare, Package, Users, Wrench, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-import { signOut } from "@/lib/auth-client";
+import { useDashboard } from "@/components/dashboard/DashboardContext";
+import { READ_EVENT } from "@/components/dashboard/messages/MessagesView";
+import { hasUnreadMessages } from "@/lib/api/messages";
+import { getAuthToken, signOut } from "@/lib/auth-client";
+
+/** Whether anything is waiting to be read, checked every few seconds. */
+function useUnread() {
+  const { company } = useDashboard();
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    if (!company) return;
+    let cancelled = false;
+    const check = () =>
+      hasUnreadMessages(company.id, getAuthToken())
+        .then((result) => {
+          if (!cancelled) setUnread(result.unread);
+        })
+        // The mark is only a hint; the next check tries again.
+        .catch(() => undefined);
+    void check();
+    const timer = setInterval(check, 10_000);
+    window.addEventListener(READ_EVENT, check);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener(READ_EVENT, check);
+    };
+  }, [company]);
+  return unread;
+}
+
+/** Shares the sidebar's height, so a page can line up with it. */
+function useDockHeight() {
+  const dock = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = dock.current;
+    if (!node) return;
+    // offsetHeight ignores the entrance animation's scale.
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty("--dock-height", `${node.offsetHeight}px`));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return dock;
+}
 
 const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -25,6 +69,8 @@ type DockButton = {
 export function DashboardDock() {
   const router = useRouter();
   const pathname = usePathname();
+  const unread = useUnread();
+  const dock = useDockHeight();
 
   async function handleSignOut() {
     await signOut();
@@ -45,6 +91,13 @@ export function DashboardDock() {
       icon: Inbox,
       href: "/dashboard/requests",
       onClick: () => router.push("/dashboard/requests"),
+    },
+    {
+      id: "messages",
+      label: "Messages",
+      icon: MessageSquare,
+      href: "/dashboard/messages",
+      onClick: () => router.push("/dashboard/messages"),
     },
     {
       id: "payments",
@@ -89,13 +142,6 @@ export function DashboardDock() {
       onClick: () => router.push("/dashboard/team"),
     },
     {
-      id: "support",
-      label: "Support",
-      icon: CircleHelp,
-      href: "/dashboard/support",
-      onClick: () => router.push("/dashboard/support"),
-    },
-    {
       id: "signout",
       label: "Sign out",
       icon: LogOut,
@@ -106,6 +152,7 @@ export function DashboardDock() {
   return (
     <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center md:inset-x-auto md:bottom-0 md:left-7 md:top-3 md:items-center">
       <motion.nav
+        ref={dock}
         aria-label="Workspace tools"
         className="relative flex gap-1 rounded-full border border-amber-400 bg-white p-2 shadow-[0_20px_40px_-18px_rgba(20,20,20,.25)] md:flex-col"
         initial={{ opacity: 0, scale: 0.9 }}
@@ -115,19 +162,21 @@ export function DashboardDock() {
         {buttons.map((btn) => {
           const Icon = btn.icon;
           const active = btn.href ? pathname?.startsWith(btn.href) : false;
+          const marked = btn.id === "messages" && unread;
           return (
             <button
               key={btn.id}
               type="button"
               onClick={btn.onClick}
               disabled={btn.soon}
-              aria-label={btn.soon ? `${btn.label}, coming soon` : btn.label}
+              aria-label={btn.soon ? `${btn.label}, coming soon` : marked ? `${btn.label}, unread` : btn.label}
               className="group relative flex w-[60px] flex-col items-center gap-0.5 py-1.5 transition-colors disabled:hover:bg-transparent"
             >
               <span
-                className={`grid h-9 w-9 place-items-center rounded-full text-gray-700 transition-colors group-hover:bg-[var(--brand-orange)] group-hover:text-white ${active ? "bg-[var(--brand-orange)] text-white" : ""}`}
+                className={`relative grid h-9 w-9 place-items-center rounded-full text-gray-700 transition-colors group-hover:bg-[var(--brand-orange)] group-hover:text-white ${active ? "bg-[var(--brand-orange)] text-white" : ""}`}
               >
                 <Icon className="h-5 w-5" />
+                {marked && <span aria-hidden className="absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-500" />}
               </span>
               <span className="text-[10px] leading-tight font-medium text-gray-600">
                 {btn.label}

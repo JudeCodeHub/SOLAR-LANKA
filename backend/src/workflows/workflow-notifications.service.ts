@@ -17,9 +17,6 @@ import {
   requestDeliveries,
   siteVisitHelpers,
   siteVisits,
-  supportCaseAssignments,
-  supportCases,
-  supportCaseUpdates,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import type { Mailer } from '../mail/email-delivery.js';
@@ -131,97 +128,16 @@ async function recipients(
   return [...new Set(combined)];
 }
 
-const SUPPORT_EVENT = 'support.case_updated';
 const QUOTATION_SENT = 'quotation.sent';
 const VISIT_CONFIRMED = 'site_visit.confirmed';
 const VISIT_CANCELLED = 'site_visit.cancelled';
+/** For technicians taken off a visit, who are no longer on it to be found. */
+const VISIT_REMOVED = 'site_visit.removed';
 
 interface Target {
   recipientId: string;
   targetKind: string;
   targetId: string;
-}
-
-async function supportPlan(
-  tx: Tx,
-  event: typeof outboxEvents.$inferSelect,
-): Promise<{
-  recipientIds: string[];
-  title: string;
-  body: string;
-  targetKind: string;
-  targetId: string;
-}> {
-  const updateId = String((event.payload as Record<string, unknown>).updateId);
-  const [update] = await tx
-    .select()
-    .from(supportCaseUpdates)
-    .where(eq(supportCaseUpdates.id, updateId));
-  const [supportCase] = await tx
-    .select()
-    .from(supportCases)
-    .where(eq(supportCases.id, event.aggregateId));
-  if (!update || !supportCase || update.caseId !== supportCase.id) {
-    throw new Error('Support outbox reference is invalid');
-  }
-  const staff = await tx
-    .select({ id: companyMemberships.userId })
-    .from(companyMemberships)
-    .where(
-      and(
-        eq(companyMemberships.companyId, supportCase.companyId),
-        eq(companyMemberships.status, 'active'),
-        inArray(companyMemberships.role, ['company_admin', 'sales']),
-      ),
-    );
-  const technicians = await tx
-    .select({ id: supportCaseAssignments.technicianId })
-    .from(supportCaseAssignments)
-    .innerJoin(
-      companyMemberships,
-      and(
-        eq(companyMemberships.userId, supportCaseAssignments.technicianId),
-        eq(companyMemberships.companyId, supportCase.companyId),
-      ),
-    )
-    .where(
-      and(
-        eq(supportCaseAssignments.caseId, supportCase.id),
-        eq(companyMemberships.status, 'active'),
-        eq(companyMemberships.role, 'technician'),
-      ),
-    );
-
-  let recipientIds: string[];
-  let title: string;
-  let body: string;
-  if (update.kind === 'assigned' || update.kind === 'unassigned') {
-    // Only the technician concerned is told about their own assignment.
-    recipientIds = update.subjectId ? [update.subjectId] : [];
-    title =
-      update.kind === 'assigned'
-        ? 'Support request assigned to you'
-        : 'Removed from a support request';
-    body = 'Open it to see the problem reported.';
-  } else {
-    recipientIds = [...staff.map((s) => s.id), ...technicians.map((t) => t.id)];
-    if (update.shared) recipientIds.push(supportCase.customerId);
-    title =
-      update.kind === 'status'
-        ? 'Support request status changed'
-        : 'New update on a support request';
-    body = 'Open the support request to read it.';
-  }
-  // The person who made the change already knows.
-  recipientIds = recipientIds.filter((id) => id !== update.actorId);
-  const active = await activeUserIds(tx, recipientIds);
-  return {
-    recipientIds: active,
-    title,
-    body,
-    targetKind: 'support_case',
-    targetId: supportCase.id,
-  };
 }
 
 async function sentPlan(
@@ -353,20 +269,22 @@ export async function processWorkflowEvent(
           String((event.payload as Record<string, unknown>).exportId),
           options.storage,
         );
-      } else if (event.eventType === SUPPORT_EVENT) {
-        const plan = await supportPlan(tx, event);
-        targets = plan.recipientIds.map((recipientId) => ({
-          recipientId,
-          targetKind: plan.targetKind,
-          targetId: plan.targetId,
-        }));
-        title = plan.title;
-        body = plan.body;
       } else if (event.eventType === QUOTATION_SENT) {
         const plan = await sentPlan(tx, event);
         targets = plan.targets;
         title = plan.title;
         body = plan.body;
+      } else if (event.eventType === VISIT_REMOVED) {
+        const { technicianIds } = event.payload as { technicianIds: string[] };
+        targets = (await activeUserIds(tx, technicianIds)).map(
+          (recipientId) => ({
+            recipientId,
+            targetKind: 'site_visit',
+            targetId: event.aggregateId,
+          }),
+        );
+        title = 'You are no longer on a site visit';
+        body = 'A site visit has been taken off your schedule.';
       } else if (
         event.eventType === VISIT_CONFIRMED ||
         event.eventType === VISIT_CANCELLED

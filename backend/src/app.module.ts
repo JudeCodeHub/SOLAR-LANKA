@@ -17,10 +17,10 @@ import { EstimatorModule } from './estimator/estimator.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InstallationsModule } from './installations/installations.module.js';
+import { MessagesModule } from './messages/messages.module.js';
 import { MediaUploadsModule } from './media-uploads/media-uploads.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { SiteVisitsModule } from './site-visits/site-visits.module.js';
-import { SupportModule } from './support/support.module.js';
 import { TechniciansModule } from './technicians/technicians.module.js';
 import { TroubleshootingModule } from './troubleshooting/troubleshooting.module.js';
 import { InvitesModule } from './invites/invites.module.js';
@@ -52,7 +52,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     InstallationsModule,
     TechniciansModule,
     SiteVisitsModule,
-    SupportModule,
+    MessagesModule,
     TroubleshootingModule,
     EducationModule,
     NotificationsModule,

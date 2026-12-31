@@ -18,6 +18,7 @@ export function SubmissionReview({
   submission,
   onChanged,
   aside,
+  warning,
 }: {
   companyId: string;
   installationId: string;
@@ -26,6 +27,8 @@ export function SubmissionReview({
   onChanged: () => void;
   /** Another action for the step, placed beside the decision. */
   aside?: React.ReactNode;
+  /** What else approving does. */
+  warning: string;
 }) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ export function SubmissionReview({
   }
 
   async function approve() {
-    const approved = await confirm({ title: "Approve photographs?", message: `"${stepName}" will be marked as completed. This cannot be undone.`, action: "Approve" });
+    const approved = await confirm({ title: "Approve photographs?", message: `"${stepName}" will be marked as completed. This cannot be undone.${warning}`, action: "Approve" });
     if (!approved) return;
     await run(() => approveSubmission(companyId, installationId, submission.id, getAuthToken()), "Could not approve these photographs.");
   }

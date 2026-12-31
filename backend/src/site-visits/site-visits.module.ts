@@ -12,6 +12,7 @@ import { CustomerSiteVisitWorkController } from './customer-site-visit-work.cont
 import { SiteVisitsService } from './site-visits.service.js';
 import { SiteVisitWorkService } from './site-visit-work.service.js';
 import { TechnicianSiteVisitsController } from './technician-site-visits.controller.js';
+import { TechnicianLeaveController } from './technician-leave.controller.js';
 
 @Module({
   imports: [AuthModule, CompaniesModule, PermissionsModule, TechniciansModule],
@@ -22,6 +23,7 @@ import { TechnicianSiteVisitsController } from './technician-site-visits.control
     CompanySiteVisitWorkController,
     CustomerSiteVisitWorkController,
     TechnicianSiteVisitsController,
+    TechnicianLeaveController,
   ],
   providers: [SiteVisitsService, SiteVisitWorkService],
 })

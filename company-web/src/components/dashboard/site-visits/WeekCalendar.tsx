@@ -27,16 +27,12 @@ export function WeekCalendar({
   monday,
   visits,
   selected,
-  slotId,
   onSelect,
-  onSlot,
 }: {
   monday: string;
   visits: CalendarVisit[];
   selected: CalendarVisit | null;
-  slotId: string;
   onSelect: (id: string) => void;
-  onSlot: (id: string) => void;
 }) {
   const booked: Block[] = visits
     .filter((visit) => visit.confirmedStartsAt && (visit.status === "confirmed" || visit.status === "completed"))
@@ -49,22 +45,6 @@ export function WeekCalendar({
       selected: visit.id === selected?.id,
       onSelect: () => onSelect(visit.id),
     }));
-
-  /** The times offered for the request being looked at. */
-  const offered: Block[] =
-    selected && (selected.status === "requested" || selected.status === "alternatives_offered")
-      ? selected.slots
-          .filter((slot) => slot.kind === (selected.status === "requested" ? "preferred" : "proposed"))
-          .map((slot) => ({
-            key: slot.id,
-            startsAt: slot.startsAt,
-            endsAt: slot.endsAt,
-            title: selected.status === "requested" ? "Preferred time" : "Proposed time",
-            style: `border-dashed border-orange-500 text-orange-800 ${slot.id === slotId ? "bg-orange-100" : "bg-white"}`,
-            selected: slot.id === slotId,
-            onSelect: () => onSlot(slot.id),
-          }))
-      : [];
 
   const today = dayKey(new Date());
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -87,7 +67,7 @@ export function WeekCalendar({
           ))}
         </div>
         {days.map((day) => {
-          const { placed, lanes } = laned([...booked, ...offered].filter((block) => dayKey(block.startsAt) === day));
+          const { placed, lanes } = laned(booked.filter((block) => dayKey(block.startsAt) === day));
           return (
             <div key={day} className={`relative border-l border-gray-200 ${day === today ? "bg-orange-50/30" : ""}`} style={{ height: `${HOURS.length * HOUR_REM}rem` }}>
               {HOURS.map((hour, i) => (

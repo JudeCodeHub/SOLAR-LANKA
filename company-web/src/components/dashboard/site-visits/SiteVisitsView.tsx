@@ -6,17 +6,23 @@ import { useEffect, useState } from "react";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ApiError } from "@/lib/api/client";
 import { listInstallations, type InstallationListItem } from "@/lib/api/installations";
-import { getCalendar, listCompanyTechnicians, type CalendarVisit, type Technician, type VisitPurpose } from "@/lib/api/site-visits";
+import { getCalendar, listCompanyTechnicians, type CalendarVisit, type Technician } from "@/lib/api/site-visits";
 import { getAuthToken } from "@/lib/auth-client";
 
 import { BookVisit } from "./BookVisit";
 import { brand, primary, secondary } from "./labels";
 import { addDays, dayKey, dayLabel, instant, mondayOf } from "./time";
-import { VisitList, type ListTab } from "./VisitList";
+import { VisitList } from "./VisitList";
 import { VisitPanel } from "./VisitPanel";
 import { WeekCalendar } from "./WeekCalendar";
 
-type Booking = { initial?: { installationId: string; purpose: VisitPurpose } };
+type Booking = { initial?: { installationId: string } };
+
+/** A link from elsewhere may ask to book for one job. */
+function requested(): Booking | null {
+  const installationId = new URLSearchParams(window.location.search).get("book");
+  return installationId ? { initial: { installationId } } : null;
+}
 
 export function SiteVisitsView() {
   const { company } = useDashboard();
@@ -31,12 +37,9 @@ function Dispatch({ companyId }: { companyId: string }) {
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [installations, setInstallations] = useState<InstallationListItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [slotId, setSlotId] = useState("");
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [tab, setTab] = useState<ListTab | null>(null);
+  const [booking, setBooking] = useState<Booking | null>(requested);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -82,10 +85,7 @@ function Dispatch({ companyId }: { companyId: string }) {
     const visit = visits!.find((item) => item.id === id);
     setSelectedId(id);
     setBooking(null);
-    setSlotId("");
-    // Show the week of the visit, or the one the customer asked about.
-    const first = visit?.confirmedStartsAt ?? (visit?.status === "requested" ? visit.slots.find((slot) => slot.kind === "preferred")?.startsAt : undefined);
-    if (first) setMonday(mondayOf(dayKey(first)));
+    if (visit?.confirmedStartsAt) setMonday(mondayOf(dayKey(visit.confirmedStartsAt)));
   }
 
   return (
@@ -147,31 +147,24 @@ function Dispatch({ companyId }: { companyId: string }) {
               key={selected.id}
               companyId={companyId}
               visit={selected}
-              job={installations.find((job) => job.id === selected.installationId)}
               technicians={technicians}
-              slotId={slotId}
-              onSlot={setSlotId}
               onBack={() => setSelectedId(null)}
               onChanged={reload}
               onFollowUp={() => {
                 setSelectedId(null);
-                setBooking({ initial: { installationId: selected.installationId, purpose: selected.purpose } });
+                setBooking({ initial: { installationId: selected.installationId } });
               }}
             />
           ) : (
             <VisitList
               visits={visits}
               technicians={technicians}
-              now={now}
-              // Open on whatever needs an answer, until a tab is chosen.
-              tab={tab ?? (visits.some((visit) => visit.status === "requested") ? "requests" : "booked")}
-              onTab={setTab}
               onSelect={select}
             />
           )}
         </aside>
 
-        <WeekCalendar monday={monday} visits={visits} selected={selected} slotId={slotId} onSelect={select} onSlot={setSlotId} />
+        <WeekCalendar monday={monday} visits={visits} selected={selected} onSelect={select} />
       </div>
     </div>
   );

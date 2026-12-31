@@ -19,7 +19,8 @@ import { UsersService } from './users.service.js';
           trustedOrigins: (
             config.get<string>('CORS_ORIGINS') ?? 'http://localhost:3001'
           ).split(','),
-          baseURL: config.get<string>('BETTER_AUTH_URL') ?? 'http://localhost:3000',
+          baseURL:
+            config.get<string>('BETTER_AUTH_URL') ?? 'http://localhost:3000',
           googleClientId: config.get<string>('GOOGLE_CLIENT_ID'),
           googleClientSecret: config.get<string>('GOOGLE_CLIENT_SECRET'),
         }),
@@ -28,6 +29,11 @@ import { UsersService } from './users.service.js';
     UsersService,
     RequireLocalUserGuard,
   ],
-  exports: [BETTER_AUTH, BetterAuthVerificationService, UsersService, RequireLocalUserGuard],
+  exports: [
+    BETTER_AUTH,
+    BetterAuthVerificationService,
+    UsersService,
+    RequireLocalUserGuard,
+  ],
 })
 export class AuthModule {}

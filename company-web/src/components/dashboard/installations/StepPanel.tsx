@@ -1,11 +1,15 @@
 "use client";
 
-import { Camera } from "lucide-react";
-import { useState } from "react";
+import { Camera, Download, FileText } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 
 import { useConfirm } from "@/components/dashboard/ConfirmDialog";
+import { servesStep, STEP_PURPOSE } from "@/components/dashboard/site-visits/labels";
+import { dayKey } from "@/components/dashboard/site-visits/time";
 import { ApiError } from "@/lib/api/client";
 import {
+  downloadEvidence,
   MILESTONE_LABELS,
   MILESTONE_REQUIRED_EVIDENCE,
   recordMilestoneUpdate,
@@ -16,6 +20,7 @@ import {
   type MilestoneStatus,
   type Submission,
 } from "@/lib/api/installations";
+import { listCompanyTechnicians, listInstallationVisits, type SiteVisit, type Technician } from "@/lib/api/site-visits";
 import { getAuthToken } from "@/lib/auth-client";
 
 import { workDay } from "./job";
@@ -24,6 +29,8 @@ import { StepVisits } from "./StepVisits";
 import { SubmissionReview } from "./SubmissionReview";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
+/** Designs and permits are documents. */
+const DOCUMENT_TYPES = ["application/pdf", ...TYPES];
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const field =
@@ -51,7 +58,7 @@ export function StepPanel({
   installationId,
   step,
   isCurrent,
-  supervisor,
+  cancelled,
   events,
   submissions,
   onChanged,
@@ -61,13 +68,13 @@ export function StepPanel({
   step: Milestone;
   /** Only the first unfinished step can be worked on. */
   isCurrent: boolean;
-  /** Who is to send the photographs; null when nobody is, undefined while loading. */
-  supervisor: string | null | undefined;
+  cancelled: boolean;
   events: MilestoneEvent[];
   submissions: Submission[];
   onChanged: () => void;
 }) {
   const confirm = useConfirm();
+  const loadPhoto = useCallback((assetId: string) => downloadEvidence(companyId, installationId, assetId, getAuthToken()), [companyId, installationId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [proof, setProof] = useState<File | null>(null);
@@ -75,11 +82,38 @@ export function StepPanel({
   const [reason, setReason] = useState("");
   const [expected, setExpected] = useState("");
   const [nextAction, setNextAction] = useState("");
+  const [visits, setVisits] = useState<SiteVisit[]>([]);
+  const [team, setTeam] = useState<Technician[]>([]);
   const required = MILESTONE_REQUIRED_EVIDENCE[step.kind];
   const name = MILESTONE_LABELS[step.kind];
   const waiting = submissions.find((item) => item.status === "waiting");
   const latest = submissions.at(-1);
   const returned = step.status !== "completed" && latest?.status === "returned" ? latest : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([listInstallationVisits(companyId, installationId, getAuthToken()), listCompanyTechnicians(companyId, getAuthToken())])
+      .then(([rows, people]) => {
+        if (cancelled) return;
+        setVisits(rows.filter((visit) => visit.status !== "cancelled" && servesStep(visit, step.kind)));
+        setTeam(people);
+      })
+      // The step is usable without this list.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, installationId, step.kind]);
+
+  const needsVisit = !!STEP_PURPOSE[step.kind];
+  const accepted = needsVisit ? TYPES : DOCUMENT_TYPES;
+  const booked = visits.find((visit) => visit.status === "confirmed");
+  const lead = team.find((person) => person.userId === booked?.technicianId);
+  /** Completing the step cancels these; a shared delivery visit stays for the installation. */
+  const later = visits.filter(
+    (visit) => visit.status === "confirmed" && !(step.kind === "equipment_delivery" && visit.includesInstallation) && dayKey(visit.confirmedStartsAt!) > dayKey(new Date()),
+  ).length;
+  const warning = later > 0 ? " Visits booked for later dates will be cancelled." : "";
 
   /** Delay reports, status changes and returned proof, oldest first. */
   const history = [
@@ -113,8 +147,8 @@ export function StepPanel({
 
   function choose(file: File | undefined) {
     if (!file) return;
-    if (!TYPES.includes(file.type) || file.size > MAX_BYTES) {
-      setError("The proof must be a JPG, PNG or WEBP file of up to 8 MB.");
+    if (!accepted.includes(file.type) || file.size > MAX_BYTES) {
+      setError(needsVisit ? "The photograph must be a JPG, PNG or WEBP file of up to 8 MB." : "The document must be a PDF, JPG, PNG or WEBP file of up to 8 MB.");
       return;
     }
     setError(null);
@@ -122,7 +156,7 @@ export function StepPanel({
   }
 
   async function complete() {
-    const approved = await confirm({ title: "Complete step?", message: `"${name}" will be marked as completed. This cannot be undone.`, action: "Complete" });
+    const approved = await confirm({ title: "Complete step?", message: `"${name}" will be marked as completed. This cannot be undone.${warning}`, action: "Complete" });
     if (!approved) return;
     await run(async () => {
       const asset = await uploadEvidence(companyId, installationId, proof!, getAuthToken());
@@ -170,10 +204,15 @@ export function StepPanel({
           </p>
         )}
 
-        {photos.length > 0 && <PhotoViewer companyId={companyId} installationId={installationId} assetIds={photos} label={waiting ? name : required.label} />}
+        {photos.length > 0 &&
+          (needsVisit ? (
+            <PhotoViewer load={loadPhoto} assetIds={photos} label={waiting ? name : required.label} />
+          ) : (
+            <Documents load={loadPhoto} assetIds={photos} label={required.label} />
+          ))}
 
-        {waiting ? (
-          <SubmissionReview companyId={companyId} installationId={installationId} stepName={name} submission={waiting} onChanged={onChanged} aside={delayButton} />
+        {waiting && !cancelled ? (
+          <SubmissionReview companyId={companyId} installationId={installationId} stepName={name} submission={waiting} onChanged={onChanged} aside={delayButton} warning={warning} />
         ) : (
           isCurrent && (
             <>
@@ -183,15 +222,23 @@ export function StepPanel({
                     <Camera className="h-5 w-5 text-orange-600" />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-gray-900">Photographs pending</p>
-                    {supervisor !== undefined && <p className="text-sm break-words text-gray-600">{supervisor ? `Supervisor: ${supervisor}` : "No supervisor assigned"}</p>}
+                    <p className="text-sm font-semibold text-gray-900">{needsVisit ? "Photographs pending" : "Document pending"}</p>
+                    {needsVisit &&
+                      (booked ? (
+                        <p className="text-sm break-words text-gray-600">{lead?.name && `Lead: ${lead.name}`}</p>
+                      ) : (
+                        <Link href={`/dashboard/site-visits?book=${installationId}`} className="text-sm font-semibold text-orange-700 underline-offset-4 hover:underline">
+                          Book visit
+                        </Link>
+                      ))}
                   </div>
                   {proof && <p className="max-w-full truncate text-sm text-gray-600">{proof.name}</p>}
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     {/* The office's fallback when nothing arrives from the technician. */}
                     <label className={`${secondary} cursor-pointer focus-within:border-orange-400`}>
-                      {proof ? "Change photograph" : "Upload photograph"}
-                      <input type="file" accept={TYPES.join(",")} disabled={busy} className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />
+                      {proof ? "Change " : "Upload "}
+                      {needsVisit ? "photograph" : "document"}
+                      <input type="file" accept={accepted.join(",")} disabled={busy} className="sr-only" onChange={(e) => choose(e.target.files?.[0])} />
                     </label>
                     {proof && (
                       <button type="button" disabled={busy} onClick={() => void complete()} className={primary} style={brand}>
@@ -238,7 +285,7 @@ export function StepPanel({
         )}
       </div>
 
-      <StepVisits companyId={companyId} installationId={installationId} kind={step.kind} />
+      <StepVisits visits={visits} />
 
       {history.length > 0 && (
         <section className="border-t border-gray-100 py-5">
@@ -258,6 +305,39 @@ export function StepPanel({
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+/** A design or permit may be a PDF, so it is offered as a download rather than shown. */
+function Documents({ load, assetIds, label }: { load: (assetId: string) => Promise<Blob>; assetIds: string[]; label: string }) {
+  const [failed, setFailed] = useState(false);
+
+  async function download(assetId: string) {
+    setFailed(false);
+    try {
+      const blob = await load(assetId);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${label}.${blob.type === "application/pdf" ? "pdf" : blob.type.split("/")[1]}`;
+      link.click();
+      // Left a moment for the browser to start the download.
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {assetIds.map((id) => (
+        <button key={id} type="button" onClick={() => void download(id)} className={`${secondary} inline-flex items-center gap-2 self-start`}>
+          <FileText className="h-4 w-4 text-orange-500" aria-hidden />
+          {label}
+          <Download className="h-4 w-4 text-gray-400" aria-hidden />
+        </button>
+      ))}
+      {failed && <p className="text-sm text-red-600">Could not load the document.</p>}
     </div>
   );
 }

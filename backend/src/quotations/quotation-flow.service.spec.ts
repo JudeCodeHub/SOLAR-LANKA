@@ -503,12 +503,16 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
   }
 
   const pay = (quotation: string, amount: number) =>
-    payments.record(companyId, quotation, {
-      amount: new Decimal(amount),
-      paidOn: '2026-01-15',
-      method: 'bank_transfer',
-      reference: null,
-    });
+    payments.record(
+      companyId,
+      { quotationId: quotation },
+      {
+        amount: new Decimal(amount),
+        paidOn: '2026-01-15',
+        method: 'bank_transfer',
+        reference: null,
+      },
+    );
 
   it('keeps the advance percentage with the quotation, 50 by default', async () => {
     const q = await issued();
@@ -529,7 +533,9 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
       advancePercent: '50.00',
       received: '35000.50',
     });
-    const history = await payments.list(companyId, q.quotationId);
+    const history = await payments.list(companyId, {
+      quotationId: q.quotationId,
+    });
     expect(history.map((p) => p.amount)).toEqual(['25000.00', '10000.50']);
   });
 
@@ -546,16 +552,18 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
     const pending = await issued();
     await expect(pay(pending.quotationId, 100)).rejects.toThrow('Not Found');
     const q = await accepted();
-    await expect(payments.list(randomUUID(), q.quotationId)).rejects.toThrow(
-      'Not Found',
-    );
+    await expect(
+      payments.list(randomUUID(), { quotationId: q.quotationId }),
+    ).rejects.toThrow('Not Found');
   });
 
   it('removes a payment recorded in error', async () => {
     const q = await accepted();
     const { id } = await pay(q.quotationId, 1000);
-    await payments.remove(companyId, q.quotationId, id);
-    expect(await payments.list(companyId, q.quotationId)).toEqual([]);
+    await payments.remove(companyId, { quotationId: q.quotationId }, id);
+    expect(
+      await payments.list(companyId, { quotationId: q.quotationId }),
+    ).toEqual([]);
     expect(await listEntry(q.deliveryId)).toMatchObject({ received: '0.00' });
   });
 

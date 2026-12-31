@@ -45,7 +45,9 @@ export function createMailer(config: MailConfig & { db?: Tx }): Mailer {
   const sender = createMailSender(config);
   if (config.mailBackend === 'smtp') {
     if (!config.db) {
-      throw new Error('A database connection is required to look up email addresses');
+      throw new Error(
+        'A database connection is required to look up email addresses',
+      );
     }
     return {
       sender,

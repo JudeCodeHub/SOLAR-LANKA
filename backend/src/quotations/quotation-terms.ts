@@ -19,13 +19,6 @@ export function checkValidityWindow(sentAt: Date, validUntil: Date): void {
   }
 }
 
-export function validAt(sentAt: Date, validUntil: Date, now: Date): boolean {
-  checkValidityWindow(sentAt, validUntil);
-  return (
-    sentAt.getTime() <= now.getTime() && now.getTime() < validUntil.getTime()
-  );
-}
-
 export interface QuotationTotals {
   lineTotals: readonly Decimal[];
   subtotal: Decimal;

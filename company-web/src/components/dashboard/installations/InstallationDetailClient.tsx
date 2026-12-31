@@ -4,9 +4,11 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Circle, Clock, Eye } from "l
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { useDashboard } from "@/components/dashboard/DashboardContext";
 import { ApiError } from "@/lib/api/client";
 import {
+  cancelInstallation,
   getInstallation,
   MILESTONE_LABELS,
   type InstallationDetail,
@@ -19,13 +21,13 @@ import { TechnicianCard } from "./TechnicianCard";
 
 export function InstallationDetailClient({ installationId }: { installationId: string }) {
   const { company } = useDashboard();
+  const confirm = useConfirm();
+  const [cancelling, setCancelling] = useState(false);
   const [installation, setInstallation] = useState<InstallationDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   /** A step the person chose to look at; otherwise the one being worked on is shown. */
   const [chosen, setChosen] = useState<string | null>(null);
-  /** Undefined until the crew has loaded. */
-  const [supervisor, setSupervisor] = useState<string | null>();
 
   useEffect(() => {
     if (!company) return;
@@ -59,6 +61,27 @@ export function InstallationDetailClient({ installationId }: { installationId: s
 
   const waiting = installation.submissions.some((item) => item.status === "waiting" && item.milestoneId === current?.id);
 
+  const cancelled = !!installation.cancelledAt;
+
+  async function cancel() {
+    const agreed = await confirm({
+      title: "Cancel job?",
+      message: "Booked visits will be cancelled and the customer will be informed. Recorded payments are kept. This cannot be undone.",
+      action: "Cancel job",
+    });
+    if (!agreed) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      await cancelInstallation(company!.id, installationId, getAuthToken());
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "The job could not be cancelled.");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   /** From a step's centre to its visible edge: the icon's circle, or the ring around the chosen one. */
   const edge = (id: string) => (id === shown?.id ? 18 : 11);
 
@@ -81,12 +104,25 @@ export function InstallationDetailClient({ installationId }: { installationId: s
               </li>
             </ol>
           </nav>
-          <h1 className="text-2xl font-semibold break-words text-gray-900">{customerOf(installation)}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold break-words text-gray-900">{customerOf(installation)}</h1>
+            {cancelled && <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">Cancelled</span>}
+          </div>
           <p className="text-sm text-gray-600">
             {[installation.district, installation.capacityKwp && sizeOf(installation), `Accepted ${workDay(installation.createdAt)}`].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <TechnicianCard companyId={company.id} installationId={installationId} onSupervisor={setSupervisor} />
+        <TechnicianCard companyId={company.id} installationId={installationId} />
+        {!cancelled && current && (
+          <button
+            type="button"
+            disabled={cancelling}
+            onClick={() => void cancel()}
+            className="rounded-md border border-gray-300 bg-white px-4 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+          >
+            Cancel job
+          </button>
+        )}
       </div>
 
       {error && (
@@ -152,8 +188,8 @@ export function InstallationDetailClient({ installationId }: { installationId: s
           companyId={company.id}
           installationId={installationId}
           step={shown}
-          isCurrent={shown.id === current?.id}
-          supervisor={supervisor}
+          isCurrent={!cancelled && shown.id === current?.id}
+          cancelled={cancelled}
           events={history.filter((event) => event.milestoneId === shown.id)}
           submissions={installation.submissions.filter((item) => item.milestoneId === shown.id)}
           onChanged={() => {

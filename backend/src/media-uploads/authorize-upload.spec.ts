@@ -48,7 +48,11 @@ describe('authorizeUpload (product media)', () => {
     } as AppUser;
   }
 
-  async function membership(companyId: string, role: string, status = 'active') {
+  async function membership(
+    companyId: string,
+    role: string,
+    status = 'active',
+  ) {
     const u = user({ role: 'customer' });
     await db.insert(appUsers).values(u);
     await db.insert(companyMemberships).values({
@@ -68,12 +72,10 @@ describe('authorizeUpload (product media)', () => {
     }).compile();
     db = moduleRef.get(getDrizzleToken());
 
-    await db
-      .insert(companies)
-      .values([
-        { id: ownerCompanyId, name: 'Media Owner Co' },
-        { id: otherCompanyId, name: 'Media Other Co' },
-      ]);
+    await db.insert(companies).values([
+      { id: ownerCompanyId, name: 'Media Owner Co' },
+      { id: otherCompanyId, name: 'Media Other Co' },
+    ]);
     await db.insert(products).values([
       {
         id: productId,
@@ -100,7 +102,9 @@ describe('authorizeUpload (product media)', () => {
     await db
       .delete(companyMemberships)
       .where(eq(companyMemberships.companyId, otherCompanyId));
-    await db.delete(products).where(eq(products.ownerCompanyId, ownerCompanyId));
+    await db
+      .delete(products)
+      .where(eq(products.ownerCompanyId, ownerCompanyId));
     await db.delete(companies).where(eq(companies.id, ownerCompanyId));
     await db.delete(companies).where(eq(companies.id, otherCompanyId));
     await moduleRef.close();
@@ -139,7 +143,7 @@ describe('authorizeUpload (product media)', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it("refuses a company_admin of a different company", async () => {
+  it('refuses a company_admin of a different company', async () => {
     const outsider = await membership(otherCompanyId, 'company_admin');
     await expect(
       authorizeUpload(db, outsider, AssetCategory.PRODUCT_IMAGE, productId),
@@ -149,7 +153,12 @@ describe('authorizeUpload (product media)', () => {
   it('refuses for an archived product', async () => {
     const admin = await membership(ownerCompanyId, 'company_admin');
     await expect(
-      authorizeUpload(db, admin, AssetCategory.PRODUCT_IMAGE, archivedProductId),
+      authorizeUpload(
+        db,
+        admin,
+        AssetCategory.PRODUCT_IMAGE,
+        archivedProductId,
+      ),
     ).rejects.toThrow(NotFoundException);
   });
 });

@@ -3,8 +3,6 @@
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { downloadEvidence } from "@/lib/api/installations";
-import { getAuthToken } from "@/lib/auth-client";
 
 /** Columns by number of photographs, so a row is always filled. */
 const COLUMNS: Record<number, string> = {
@@ -16,17 +14,19 @@ const COLUMNS: Record<number, string> = {
 
 const control = "rounded-md border border-gray-300 bg-white p-2 text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:outline-none";
 
-/** Proof photographs are private, so each is fetched with the session and shown from memory. */
+/** These photographs are private, so each is fetched with the session and shown from memory. */
 export function PhotoViewer({
-  companyId,
-  installationId,
+  load,
   assetIds,
   label,
+  compact = false,
 }: {
-  companyId: string;
-  installationId: string;
+  /** Fetches one photograph. Keep it the same between renders. */
+  load: (assetId: string) => Promise<Blob>;
   assetIds: string[];
   label: string;
+  /** Small thumbnails, for use inside a conversation. */
+  compact?: boolean;
 }) {
   const [urls, setUrls] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -35,12 +35,12 @@ export function PhotoViewer({
   const dialog = useRef<HTMLDialogElement>(null);
   const key = assetIds.join();
   const count = assetIds.length;
-  const columns = COLUMNS[count] ?? "grid-cols-2 sm:grid-cols-3";
+  const columns = compact ? "max-w-xs grid-cols-3" : (COLUMNS[count] ?? "grid-cols-2 sm:grid-cols-3");
 
   useEffect(() => {
     let cancelled = false;
     let made: string[] = [];
-    Promise.all(key.split(",").map((id) => downloadEvidence(companyId, installationId, id, getAuthToken())))
+    Promise.all(key.split(",").map(load))
       .then((files) => {
         if (cancelled) return;
         made = files.map((file) => URL.createObjectURL(file));
@@ -54,7 +54,7 @@ export function PhotoViewer({
       cancelled = true;
       made.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [companyId, installationId, key]);
+  }, [load, key]);
 
   useEffect(() => {
     if (open !== null && !dialog.current?.open) dialog.current?.showModal();

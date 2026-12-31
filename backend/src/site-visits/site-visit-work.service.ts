@@ -196,7 +196,11 @@ export class SiteVisitWorkService {
     tx: Tx,
     visit: SiteVisitRow,
     actorId: string,
-    { summary, outcome }: CompleteBody,
+    {
+      summary,
+      outcome,
+      charge = null,
+    }: CompleteBody & { charge?: number | null },
   ): Promise<void> {
     if (visit.status !== 'confirmed') {
       throw new BusinessConflict(
@@ -217,10 +221,25 @@ export class SiteVisitWorkService {
         'Say what was done: a completed visit needs a summary.',
       );
     }
+    // A step visit is completed by approving its photographs.
+    if (outcome === 'completed' && visit.purpose !== 'repair') {
+      throw new BusinessConflict(
+        'This visit is completed by approving its photographs.',
+      );
+    }
+    if (
+      charge !== null &&
+      (visit.purpose !== 'repair' || outcome !== 'completed')
+    ) {
+      throw new BusinessConflict(
+        'Only a completed service visit can be charged.',
+      );
+    }
     const before = visit.status;
     await tx
       .update(siteVisits)
       .set({
+        charge: charge?.toFixed(2) ?? null,
         status: 'completed',
         completedAt: new Date().toISOString(),
         completedBy: actorId,

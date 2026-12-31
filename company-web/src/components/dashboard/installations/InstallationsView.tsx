@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CircleCheck, ClipboardCheck, Clock, Eye, ListFilter, Search, Truck, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, Ban, CircleCheck, ClipboardCheck, Clock, Eye, ListFilter, Search, Truck, Wrench, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -19,6 +19,7 @@ const STATUS: Record<JobStatus, { label: string; tone: string }> = {
   in_progress: { label: "In progress", tone: "text-gray-900" },
   delayed: { label: "Delayed", tone: "text-red-700" },
   completed: { label: "Completed", tone: "text-green-700" },
+  cancelled: { label: "Cancelled", tone: "text-gray-500" },
 };
 
 const FILTERS = [
@@ -27,6 +28,7 @@ const FILTERS = [
   { value: "in_progress", label: STATUS.in_progress.label, Icon: Clock },
   { value: "delayed", label: STATUS.delayed.label, Icon: AlertTriangle },
   { value: "completed", label: STATUS.completed.label, Icon: CircleCheck },
+  { value: "cancelled", label: STATUS.cancelled.label, Icon: Ban },
 ] as const;
 
 /** The eight steps of a job, gathered into the stages shown as columns. */
@@ -117,7 +119,8 @@ export function InstallationsView() {
   const needle = query.trim().toLowerCase();
   const visible = items.filter(
     (job) =>
-      (filter === "all" || (filter === "awaiting_review" ? job.awaitingReview : job.status === filter)) && `${customerOf(job)} ${job.district ?? ""}`.toLowerCase().includes(needle),
+      // Cancelled jobs are off the board unless asked for.
+      (filter === "all" ? job.status !== "cancelled" : filter === "awaiting_review" ? job.awaitingReview && job.status !== "cancelled" : job.status === filter) && `${customerOf(job)} ${job.district ?? ""}`.toLowerCase().includes(needle),
   );
 
   return (
@@ -148,6 +151,14 @@ export function InstallationsView() {
         </div>
       ) : visible.length === 0 ? (
         <p className="rounded-xl border border-gray-200 bg-white py-12 text-center text-sm text-gray-500">No matching installations.</p>
+      ) : filter === "cancelled" ? (
+        <ul className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {visible.map((job) => (
+            <li key={job.id}>
+              <JobCard job={job} />
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {STAGES.map(({ label, Icon, kinds }) => {
