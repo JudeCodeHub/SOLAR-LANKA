@@ -140,6 +140,7 @@ export const companyMemberships = pgTable(
     companyId: uuid('company_id').notNull(),
     role: varchar({ length: 32 }).notNull(),
     status: varchar({ length: 16 }).default('active').notNull(),
+    mobile: varchar({ length: 16 }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
@@ -1762,6 +1763,8 @@ export const companyInvites = pgTable(
     id: uuid().primaryKey().notNull(),
     companyId: uuid('company_id').notNull(),
     role: varchar({ length: 32 }).default('technician').notNull(),
+    name: varchar({ length: 120 }),
+    mobile: varchar({ length: 16 }),
     codeHash: varchar('code_hash', { length: 64 }).notNull(),
     codeHint: varchar('code_hint', { length: 8 }).notNull(),
     createdBy: uuid('created_by').notNull(),

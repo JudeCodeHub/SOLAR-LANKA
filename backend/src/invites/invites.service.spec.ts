@@ -17,7 +17,9 @@ import {
   user as userTable,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
+import { InviteCreateSchema } from './invites.schemas.js';
 import { InvitesService } from './invites.service.js';
+import { TeamService } from './team.service.js';
 
 describe('InvitesService', () => {
   let moduleRef: TestingModule;
@@ -34,7 +36,7 @@ describe('InvitesService', () => {
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule],
-      providers: [InvitesService],
+      providers: [InvitesService, TeamService],
     }).compile();
 
     service = moduleRef.get(InvitesService);
@@ -110,6 +112,31 @@ describe('InvitesService', () => {
       status: 'active',
       name: 'Saman Kumara',
     });
+  });
+
+  it('removes a technician and lets a new invitation bring them back', async () => {
+    const team = moduleRef.get(TeamService);
+    const person = InviteCreateSchema.parse({
+      name: 'Saman',
+      mobile: '077 123-4567',
+    });
+    expect(person.mobile).toBe('+94771234567');
+
+    await team.removeTechnician(companyId, joinerAppUserId, adminId);
+    expect((await team.team(companyId)).technicians).toEqual([]);
+
+    const invite = await service.createInvite(companyId, adminId, person);
+    await expect(
+      service.createInvite(companyId, adminId, person),
+    ).rejects.toThrow('already on the team');
+    expect((await team.team(companyId)).invited).toMatchObject([
+      { name: 'Saman', expired: false },
+    ]);
+
+    await service.acceptInvite(joinerAppUserId, invite.code);
+    expect((await team.team(companyId)).technicians).toMatchObject([
+      { userId: joinerAppUserId, mobile: '+94771234567' },
+    ]);
   });
 
   it('revokes a still-open invite', async () => {

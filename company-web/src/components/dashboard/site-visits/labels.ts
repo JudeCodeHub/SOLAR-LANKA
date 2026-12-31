@@ -52,5 +52,6 @@ export const brand = { backgroundColor: "var(--brand-orange)" };
 
 export const ATTENTION: Record<Attention, string> = {
   on_leave: "Technician on leave",
+  removed: "Technician removed",
   outcome_due: "Outcome due",
 };

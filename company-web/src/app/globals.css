@@ -284,3 +284,21 @@ html:has(dialog[open]) {
     box-shadow: none;
   }
 }
+
+/* The landing page's own selection colour and focus ring. */
+html:has([data-hero]) {
+  scroll-behavior: smooth;
+}
+html:has([data-hero]) ::selection {
+  background: #ffd3ad;
+  color: #1a0e08;
+}
+html:has([data-hero]) :focus-visible {
+  outline: 2px solid var(--brand-orange);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-hero]) {
+    scroll-behavior: auto;
+  }
+}

@@ -1,44 +1,33 @@
 import Link from "next/link";
 
-import { PhotoAccordion } from "./PhotoAccordion";
+import { Key, plainButton, primaryButton } from "./Navbar";
+import { SolarSun } from "./SolarSun";
 
 export function Hero() {
   return (
-    <section data-hero className="relative overflow-hidden bg-white">
-      <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 pt-45 pb-16 sm:px-6 md:flex-row md:items-center md:gap-6 md:pb-24 lg:px-8 lg:-translate-x-6">
-        <div className="text-center md:w-5/12 md:text-left">
-         
-          <h1 className="mb-6 text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl">
-            Reply first.
-            <br />
-            Win the job.
-          </h1>
-          <p className="mx-auto mb-8 max-w-xl text-lg text-gray-600 md:mx-0">
-            Requests, quotes, and installations  all from one dashboard
-            built for Sri Lanka&apos;s solar companies.
-          </p>
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row md:justify-start">
-            <Link
-              href="/sign-up"
-              className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-8 py-3 text-base font-semibold text-white shadow-sm hover:bg-amber-700"
-            >
-              Get started
-            </Link>
-            <Link
-              href="/sign-in"
-              className="inline-flex items-center rounded-lg border border-gray-300 px-8 py-3 text-base font-semibold text-gray-700 hover:bg-gray-50"
-            >
-              Sign in
-            </Link>
-          </div>
-          <p className="mt-4 text-sm text-gray-500">
-            Free to apply · Approval usually within a few business days
-          </p>
+    <section data-hero className="relative flex min-h-[calc(100svh-4rem)] flex-col overflow-hidden bg-[#1a0e08] px-6 pt-10 text-white md:pt-12">
+      {/* Seen before the sun is drawn, and in its place where WebGL is unavailable. */}
+      <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(60%_100%_at_50%_100%,rgba(232,89,12,0.45),transparent)]" />
+      <SolarSun horizon="hero-horizon" />
+      <div className="relative z-10 mx-auto flex w-full max-w-[980px] flex-col items-center text-center">
+        <h1 className="text-[clamp(2.75rem,min(6vw,10svh),5.5rem)] leading-[1.02] font-medium tracking-[-0.04em] text-balance">
+          Every solar job, managed in one place
+        </h1>
+        <p className="mt-4 max-w-[560px] text-base leading-7 text-pretty text-white/75 md:text-lg">
+          Receive enquiries, issue quotations, track installations and record payments. Built for solar companies in Sri
+          Lanka.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/sign-up" className={primaryButton}>
+            Register your company <Key>R</Key>
+          </Link>
+          <Link href="/sign-in" className={plainButton}>
+            Sign in <Key>S</Key>
+          </Link>
         </div>
-        <div className="md:w-7/12">
-          <PhotoAccordion />
-        </div>
+        <p className="mt-4 text-sm text-white/60">Verified companies. Coverage across 25 districts.</p>
       </div>
+      <div id="hero-horizon" className="min-h-[200px] flex-1 md:min-h-[240px]" />
     </section>
   );
 }

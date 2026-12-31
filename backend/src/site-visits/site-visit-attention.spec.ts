@@ -24,6 +24,10 @@ describe('attentionFor', () => {
     expect(attentionFor(visit, leave, before)).toEqual(['on_leave']);
   });
 
+  it('flags someone whose access was removed', () => {
+    expect(attentionFor(visit, [], before, ['lead'])).toEqual(['removed']);
+  });
+
   it('asks for the outcome from the next morning', () => {
     const evening = Date.parse('2027-01-10T17:00:00.000Z');
     const morning = Date.parse('2027-01-11T00:30:00.000Z');

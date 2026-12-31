@@ -47,16 +47,16 @@ function usePolling(work: (stopped: () => boolean) => Promise<void>, every: numb
 const listTime = (value: string) =>
   dayKey(value) === dayKey(new Date()) ? timeOf(value) : new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Colombo" });
 
-export function MessagesView() {
+export function MessagesView({ initialPerson }: { initialPerson: string | null }) {
   const { company } = useDashboard();
   if (!company) return <p className="text-sm text-gray-500">Loading...</p>;
-  return <Inbox companyId={company.id} />;
+  return <Inbox companyId={company.id} initialPerson={initialPerson} />;
 }
 
-function Inbox({ companyId }: { companyId: string }) {
+function Inbox({ companyId, initialPerson }: { companyId: string; initialPerson: string | null }) {
   const [kind, setKind] = useState<ChatKind>("customer");
   const [people, setPeople] = useState<{ kind: ChatKind; items: ChatPerson[] } | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialPerson);
   const [thread, setThread] = useState<Thread | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);

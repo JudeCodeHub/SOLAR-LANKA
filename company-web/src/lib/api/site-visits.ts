@@ -4,7 +4,7 @@ export type SiteVisitStatus = "confirmed" | "cancelled" | "completed";
 export type VisitPurpose = "survey" | "delivery" | "installation" | "inspection" | "commissioning" | "handover" | "repair";
 export type VisitOutcome = "completed" | "customer_unavailable" | "follow_up_needed";
 
-export type Attention = "on_leave" | "outcome_due";
+export type Attention = "on_leave" | "removed" | "outcome_due";
 
 export type Leave = { id: string; technicianId: string; startsOn: string; endsOn: string };
 
@@ -86,10 +86,6 @@ export function visitActions(companyId: string, visit: { installationId: string;
 }
 
 const leave = (companyId: string) => `/companies/${companyId}/technician-leave`;
-
-export function listLeave(companyId: string, token: string | null) {
-  return apiFetch<Leave[]>(leave(companyId), { token });
-}
 
 export function addLeave(companyId: string, body: Omit<Leave, "id">, token: string | null) {
   return apiFetch<{ id: string }>(leave(companyId), { method: "POST", body, token });

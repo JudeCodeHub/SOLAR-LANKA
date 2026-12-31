@@ -2,68 +2,34 @@ import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
 
-const sections = [
-  {
-    title: "Product",
-    links: [
-      { name: "Features", href: "#features" },
-      { name: "How it works", href: "#how-it-works" },
-      { name: "Get started", href: "/sign-up" },
-    ],
-  },
-  {
-    title: "Account",
-    links: [
-      { name: "Sign in", href: "/sign-in" },
-      { name: "List your company", href: "/sign-up" },
-    ],
-  },
+const links = [
+  { name: "How it works", href: "#how-it-works" },
+  { name: "Features", href: "#features" },
+  { name: "Questions", href: "#faq" },
+  { name: "Sign in", href: "/sign-in" },
+  { name: "Register", href: "/sign-up" },
 ];
-
-const legalLabels = ["Privacy Policy", "Terms and Conditions"];
 
 export function Footer() {
   return (
-    <footer className="border-t border-gray-200 bg-white px-4 py-16 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-col justify-between gap-10 lg:flex-row lg:items-start">
-          <div className="flex max-w-xs flex-col gap-4">
-            <Logo height={26} className="text-gray-900" />
-            <p className="text-sm text-gray-500">
-              The dashboard built for Sri Lanka&apos;s solar installation
-              companies — requests, quotes, and installations in one place.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-10 sm:gap-20">
-            {sections.map((section) => (
-              <div key={section.title}>
-                <h3 className="mb-4 text-sm font-semibold text-gray-900">
-                  {section.title}
-                </h3>
-                <ul className="space-y-3 text-sm text-gray-500">
-                  {section.links.map((link) => (
-                    <li key={link.name}>
-                      <Link href={link.href} className="hover:text-gray-900">
-                        {link.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-100 pt-8 text-xs text-gray-400 sm:flex-row">
-          <p>© 2026 Solar Lanka</p>
-          <ul className="flex gap-6">
-            {legalLabels.map((label) => (
-              <li key={label}>{label}</li>
-            ))}
-          </ul>
-        </div>
+    <footer className="overflow-hidden bg-[#1a0e08] px-6 pt-4 text-white">
+      <div className="mx-auto flex max-w-[1216px] flex-col gap-8 border-t border-white/10 pt-6 md:flex-row md:items-center md:justify-between">
+        <Logo height={26} className="text-white" />
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-3 text-sm text-white/70">
+          {links.map((link) => (
+            <Link key={link.name} href={link.href} className="hover:text-white">
+              {link.name}
+            </Link>
+          ))}
+        </nav>
+        <p className="text-sm text-white/50">© 2026 Solar Lanka</p>
       </div>
+      <p
+        aria-hidden="true"
+        className="mt-6 -mb-[0.2em] text-[#e8590c] text-center text-[12vw] leading-none font-medium tracking-[-0.05em] whitespace-nowrap"
+      >
+        Solar Lanka
+      </p>
     </footer>
   );
 }
