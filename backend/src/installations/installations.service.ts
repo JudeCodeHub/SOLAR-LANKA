@@ -7,7 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
@@ -39,7 +39,20 @@ import {
   REQUIRED_EVIDENCE,
 } from './installation-milestones.js';
 import { summarise } from './installation-summary.js';
-import { installationForScope, scopeQuery } from './installation-scope.js';
+import {
+  announceStepDone,
+  dayName,
+  STEP_NAMES,
+  tellCustomer,
+} from '../messages/auto-messages.js';
+import { cancelJobVisits } from '../site-visits/visit-events.js';
+import { requirePayment } from './step-payments.js';
+import { closeStepVisits } from '../site-visits/visit-events.js';
+import {
+  installationForScope,
+  requireActive,
+  scopeQuery,
+} from './installation-scope.js';
 import type { Installation, Tx } from './installation-scope.js';
 import type {
   MilestoneScheduleUpdate,
@@ -131,7 +144,10 @@ export class InstallationsService {
 
     const installationIds = rows.map((row) => row.id);
     const [summaries, jobs, waiting] = await Promise.all([
-      this.summaries(installationIds),
+      this.summaries(
+        installationIds,
+        new Set(rows.filter((row) => row.cancelledAt).map((row) => row.id)),
+      ),
       this.jobs(installationIds),
       params.companyId ? this.waitingReview(installationIds) : null,
     ]);
@@ -150,7 +166,7 @@ export class InstallationsService {
     );
   }
 
-  private async summaries(installationIds: string[]) {
+  private async summaries(installationIds: string[], cancelled: Set<string>) {
     const steps = installationIds.length
       ? await this.db
           .select()
@@ -180,6 +196,7 @@ export class InstallationsService {
         summarise(
           steps.filter((step) => step.installationId === id),
           events,
+          cancelled.has(id),
         ),
       ]),
     );
@@ -313,6 +330,7 @@ export class InstallationsService {
       id: installation.id,
       acceptedRevisionId: installation.acceptedRevisionId,
       createdAt: installation.createdAt,
+      cancelledAt: installation.cancelledAt,
       milestones: rows.map((row) => ({
         id: row.id,
         position: row.position,
@@ -364,10 +382,12 @@ export class InstallationsService {
     body: MilestoneTransition,
   ) {
     return this.db.transaction(async (tx) => {
-      await installationForScope(tx, installationId, {
-        companyId,
-        lock: true,
-      });
+      requireActive(
+        await installationForScope(tx, installationId, {
+          companyId,
+          lock: true,
+        }),
+      );
       const [milestone] = await tx
         .select()
         .from(installationMilestones)
@@ -414,6 +434,7 @@ export class InstallationsService {
         throw new ConflictException('Duplicate milestone evidence.');
       }
       if (body.status === MilestoneStatus.COMPLETED) {
+        await requirePayment(tx, installationId, milestone.kind);
         const required =
           REQUIRED_EVIDENCE[milestone.kind as InstallationMilestone];
         const sameSet =
@@ -491,7 +512,9 @@ export class InstallationsService {
           ),
         );
       if (body.status === MilestoneStatus.COMPLETED) {
+        await closeStepVisits(tx, installationId, milestone.kind, actorId);
         await startNextStep(tx, milestone, actorId);
+        await announceStepDone(tx, milestone);
       }
 
       return {
@@ -528,10 +551,12 @@ export class InstallationsService {
     body: MilestoneScheduleUpdate,
   ) {
     return this.db.transaction(async (tx) => {
-      await installationForScope(tx, installationId, {
-        companyId,
-        lock: true,
-      });
+      requireActive(
+        await installationForScope(tx, installationId, {
+          companyId,
+          lock: true,
+        }),
+      );
       const [milestone] = await tx
         .select()
         .from(installationMilestones)
@@ -578,6 +603,14 @@ export class InstallationsService {
         .select()
         .from(installationMilestoneEvents)
         .where(eq(installationMilestoneEvents.id, eventId));
+      if (body.delayUntil) {
+        await tellCustomer(
+          tx,
+          installationId,
+          `delay:${eventId}`,
+          `${STEP_NAMES[milestone.kind]} has been delayed.\nReason: ${body.reason.trim()}\nExpected date: ${dayName(body.delayUntil)}`,
+        );
+      }
       return {
         id: event!.id,
         milestoneId: event!.milestoneId,
@@ -590,6 +623,47 @@ export class InstallationsService {
         createdAt: event!.createdAt,
       };
     });
+  }
+
+  /**
+   * The job stops: nothing more is booked or sent, payments stay on record and
+   * it cannot be undone.
+   */
+  async cancelJob(installationId: string, companyId: string, actorId: string) {
+    await this.db.transaction(async (tx) => {
+      requireActive(
+        await installationForScope(tx, installationId, {
+          companyId,
+          lock: true,
+        }),
+      );
+      const open = await tx
+        .select({ id: installationMilestones.id })
+        .from(installationMilestones)
+        .where(
+          and(
+            eq(installationMilestones.installationId, installationId),
+            ne(installationMilestones.status, MilestoneStatus.COMPLETED),
+          ),
+        );
+      if (!open.length) {
+        throw new BusinessConflict(
+          'A completed installation cannot be cancelled.',
+        );
+      }
+      await tx
+        .update(installations)
+        .set({ cancelledAt: new Date().toISOString(), cancelledBy: actorId })
+        .where(eq(installations.id, installationId));
+      await cancelJobVisits(tx, installationId, actorId);
+      await tellCustomer(
+        tx,
+        installationId,
+        `job:${installationId}:cancelled`,
+        'Your installation has been cancelled.',
+      );
+    });
+    return this.companyInstallationProgress(installationId, companyId);
   }
 
   async createInternalNote(
@@ -634,7 +708,9 @@ export class InstallationsService {
     file: { content: Buffer; mimeType: string },
     storage: LocalPrivateStorage,
   ) {
-    await installationForScope(this.db, installationId, { companyId });
+    requireActive(
+      await installationForScope(this.db, installationId, { companyId }),
+    );
     let fileId: string;
     try {
       fileId = storage.save({
@@ -691,7 +767,10 @@ export class InstallationsService {
     } catch {
       throw new NotFoundException();
     }
-    const type = imageType(content);
+    const type =
+      content.subarray(0, 5).toString('latin1') === '%PDF-'
+        ? { mime: 'application/pdf', extension: 'pdf' }
+        : imageType(content);
     if (!type) throw new NotFoundException();
     return { content, mimeType: type.mime, extension: type.extension };
   }

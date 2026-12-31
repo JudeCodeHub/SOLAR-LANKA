@@ -50,6 +50,15 @@ export function WhenFields({ value, onChange }: { value: When; onChange: (value:
   );
 }
 
+export function IncludeInstallation({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-800">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-orange-500" />
+      Include installation work
+    </label>
+  );
+}
+
 /** The lead and helpers, with anyone already booked at that time marked and unavailable. */
 export function AttendeeFields({
   companyId,
@@ -70,7 +79,7 @@ export function AttendeeFields({
   onLead: (id: string) => void;
   onHelpers?: (ids: string[]) => void;
 }) {
-  const [busy, setBusy] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
+  const [busy, setBusy] = useState<{ key: string; ids: string[]; away: string[] }>({ key: "", ids: [], away: [] });
   const startsAt = slot?.startsAt;
   const endsAt = slot?.endsAt;
   const key = `${startsAt} ${endsAt}`;
@@ -80,7 +89,7 @@ export function AttendeeFields({
     let cancelled = false;
     getBusyTechnicians(companyId, { startsAt, endsAt }, excludeVisitId, getAuthToken())
       .then((result) => {
-        if (!cancelled) setBusy({ key: `${startsAt} ${endsAt}`, ids: result.busy });
+        if (!cancelled) setBusy({ key: `${startsAt} ${endsAt}`, ids: result.busy, away: result.onLeave });
       })
       // The server refuses a double booking in any case.
       .catch(() => undefined);
@@ -90,21 +99,30 @@ export function AttendeeFields({
   }, [companyId, startsAt, endsAt, excludeVisitId]);
 
   const options = technicians.map((person) => {
-    const taken = busy.key === key && busy.ids.includes(person.userId);
+    const away = busy.key === key && busy.away.includes(person.userId);
+    const taken = away || (busy.key === key && busy.ids.includes(person.userId));
     return {
       value: person.userId,
       label: person.name ?? person.email ?? "Technician",
-      detail: !startsAt || busy.key !== key ? undefined : taken ? "Busy" : "Free",
+      detail: !startsAt || busy.key !== key ? undefined : away ? "On leave" : taken ? "Busy" : "Free",
       disabled: taken,
       Icon: User,
     };
   });
+
+  // Someone chosen before the time was set may turn out to be booked then.
+  const clashing = options.filter((option) => option.disabled && (option.value === lead || helpers?.includes(option.value)));
 
   return (
     <>
       <Picker label="Lead technician" heading="Technicians" options={options} selected={lead ? [lead] : []} onChange={([id]) => onLead(id)} />
       {onHelpers && (
         <Picker label="Helpers" heading="Technicians" multiple placeholder="None" options={options.filter((option) => option.value !== lead)} selected={(helpers ?? []).filter((id) => id !== lead)} onChange={onHelpers} />
+      )}
+      {clashing.length > 0 && (
+        <p role="alert" className="text-xs text-red-600">
+          {clashing.map((option) => option.label).join(", ")}: not available at this time
+        </p>
       )}
     </>
   );

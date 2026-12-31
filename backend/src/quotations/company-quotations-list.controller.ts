@@ -58,7 +58,7 @@ export class CompanyQuotationsListController {
     @Param('quotationId', ParseUUIDPipe) quotationId: string,
     @CurrentMembership() membership: CompanyMembership,
   ) {
-    return this.payments.list(membership.companyId, quotationId);
+    return this.payments.list(membership.companyId, { quotationId });
   }
 
   @Post(':quotationId/payments')
@@ -68,7 +68,7 @@ export class CompanyQuotationsListController {
     @Body({ schema: PaymentCreateSchema }) body: PaymentCreate,
     @CurrentMembership() membership: CompanyMembership,
   ) {
-    return this.payments.record(membership.companyId, quotationId, body);
+    return this.payments.record(membership.companyId, { quotationId }, body);
   }
 
   @Delete(':quotationId/payments/:paymentId')
@@ -79,6 +79,10 @@ export class CompanyQuotationsListController {
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @CurrentMembership() membership: CompanyMembership,
   ) {
-    await this.payments.remove(membership.companyId, quotationId, paymentId);
+    await this.payments.remove(
+      membership.companyId,
+      { quotationId },
+      paymentId,
+    );
   }
 }

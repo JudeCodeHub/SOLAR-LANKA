@@ -12,6 +12,8 @@ export type ReceiptData = {
   total: number;
   /** Received up to and including this payment. */
   paidToDate: number;
+  /** What the total is called; a quotation unless stated. */
+  totalLabel?: string;
 };
 
 export function PaymentReceipt({ data }: { data: ReceiptData }) {
@@ -62,7 +64,7 @@ export function PaymentReceipt({ data }: { data: ReceiptData }) {
 
       <dl className="ml-auto flex w-80 flex-col gap-1 tabular-nums">
         {[
-          ["Quotation total", data.total],
+          [data.totalLabel ?? "Quotation total", data.total],
           ["Received to date", data.paidToDate],
           ["Balance remaining", data.total - data.paidToDate],
         ].map(([term, value]) => (

@@ -69,7 +69,8 @@ export function Picker({
               <button
                 key={value}
                 type="button"
-                disabled={disabled}
+                // What is already chosen can always be taken off again.
+                disabled={disabled && !selected.includes(value)}
                 aria-pressed={selected.includes(value)}
                 onClick={(e) => {
                   e.currentTarget.focus();

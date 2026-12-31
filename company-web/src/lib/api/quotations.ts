@@ -86,6 +86,7 @@ export type QuotationListItem = {
   deliveryId: string;
   revisionId: string;
   revisionNumber: number;
+  customerId: string;
   customerName: string | null;
   customerImage: string | null;
   district: string;
@@ -265,4 +266,40 @@ export function recordPayment(
 
 export function removePayment(companyId: string, quotationId: string, paymentId: string, token: string | null) {
   return apiFetch<void>(`${payments(companyId, quotationId)}/${paymentId}`, { method: "DELETE", token });
+}
+
+/** The charge for a finished repair. */
+export type RepairCharge = {
+  visitId: string;
+  customerId: string;
+  customerName: string;
+  customerImage: string | null;
+  district: string | null;
+  completedAt: string;
+  amount: string;
+  /** Total of the payments recorded so far. */
+  received: string;
+};
+
+const repairs = (companyId: string) => `/companies/${companyId}/repair-charges`;
+
+export function listRepairCharges(companyId: string, token: string | null) {
+  return apiFetch<RepairCharge[]>(repairs(companyId), { token });
+}
+
+/** No amount makes the repair free. */
+export function setRepairCharge(companyId: string, visitId: string, amount: number | null, token: string | null) {
+  return apiFetch<void>(`${repairs(companyId)}/${visitId}`, { method: "PATCH", body: { amount }, token });
+}
+
+export function listRepairPayments(companyId: string, visitId: string, token: string | null) {
+  return apiFetch<Payment[]>(`${repairs(companyId)}/${visitId}/payments`, { token });
+}
+
+export function recordRepairPayment(companyId: string, visitId: string, body: { amount: number; paidOn: string; method: PaymentMethod; reference: string | null }, token: string | null) {
+  return apiFetch<{ id: string }>(`${repairs(companyId)}/${visitId}/payments`, { method: "POST", body, token });
+}
+
+export function removeRepairPayment(companyId: string, visitId: string, paymentId: string, token: string | null) {
+  return apiFetch<void>(`${repairs(companyId)}/${visitId}/payments/${paymentId}`, { method: "DELETE", token });
 }

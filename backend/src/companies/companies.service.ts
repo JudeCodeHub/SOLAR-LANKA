@@ -19,7 +19,10 @@ import * as schema from '../db/schema/index.js';
 import { emailOnce } from '../mail/email-delivery.js';
 import type { Mailer } from '../mail/email-delivery.js';
 import { MAILER } from '../workflows/workflows.tokens.js';
-import type { CompanyCreate, CompanyProfileUpdate } from './companies.schemas.js';
+import type {
+  CompanyCreate,
+  CompanyProfileUpdate,
+} from './companies.schemas.js';
 
 @Injectable()
 export class CompaniesService {

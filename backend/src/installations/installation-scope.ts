@@ -1,3 +1,4 @@
+import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import { NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -75,4 +76,11 @@ export async function installationForScope(
     : await query;
   if (!row) throw new NotFoundException();
   return row.installation;
+}
+
+/** Nothing further is done on a cancelled job. */
+export function requireActive(job: { cancelledAt: string | null }): void {
+  if (job.cancelledAt) {
+    throw new BusinessConflict('This job has been cancelled.');
+  }
 }

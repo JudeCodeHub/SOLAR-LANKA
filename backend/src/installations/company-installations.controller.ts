@@ -87,6 +87,20 @@ export class CompanyInstallationsController {
     );
   }
 
+  @Post(':installationId/cancel')
+  @Header('Cache-Control', 'no-store')
+  @RequireCompanyPermission(Action.INSTALLATION_UPDATE, Scope.COMPANY)
+  async cancelJob(
+    @Param('installationId') installationId: string,
+    @CurrentMembership() membership: CompanyMembership,
+  ) {
+    return this.installations.cancelJob(
+      installationId,
+      membership.companyId,
+      membership.userId,
+    );
+  }
+
   @Get()
   @Header('Cache-Control', 'no-store')
   @RequireCompanyPermission(Action.INSTALLATION_READ, Scope.COMPANY)

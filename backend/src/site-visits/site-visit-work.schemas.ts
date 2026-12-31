@@ -11,6 +11,12 @@ export const CompleteBodySchema = z
   .strict();
 export type CompleteBody = z.infer<typeof CompleteBodySchema>;
 
+/** Only the office sets what a repair is charged. */
+export const CompanyCompleteBodySchema = CompleteBodySchema.extend({
+  charge: z.number().min(1).max(1e12).multipleOf(0.01).nullable().default(null),
+});
+export type CompanyCompleteBody = z.infer<typeof CompanyCompleteBodySchema>;
+
 export const NoteBodySchema = z
   .object({ body: z.string().min(1).max(2000) })
   .strict();

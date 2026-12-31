@@ -2,24 +2,15 @@
 
 import type { CalendarVisit, Technician } from "@/lib/api/site-visits";
 
-import { PURPOSES } from "./labels";
+import { ATTENTION, visitLabel } from "./labels";
 import { dayKey, instant, timeOf } from "./time";
-
-export type ListTab = "requests" | "booked";
-
-const TABS: { value: ListTab; label: string }[] = [
-  { value: "requests", label: "New requests" },
-  { value: "booked", label: "Booked" },
-];
 
 const part = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(instant(day, "12:00")).toLocaleDateString("en-GB", { timeZone: "Asia/Colombo", ...options });
 
 /** A visit read by its day first. */
 function Row({ visit, technicians, onSelect }: { visit: CalendarVisit; technicians: Technician[]; onSelect: (id: string) => void }) {
-  const slot = visit.confirmedStartsAt
-    ? { startsAt: visit.confirmedStartsAt, endsAt: visit.confirmedEndsAt! }
-    : visit.slots[0];
+  const slot = visit.confirmedStartsAt ? { startsAt: visit.confirmedStartsAt, endsAt: visit.confirmedEndsAt! } : null;
   const day = slot ? dayKey(slot.startsAt) : null;
   const lead = technicians.find((person) => person.userId === visit.technicianId);
   const leadName = lead ? (lead.name ?? lead.email ?? "Technician") : null;
@@ -39,7 +30,8 @@ function Row({ visit, technicians, onSelect }: { visit: CalendarVisit; technicia
               {timeOf(slot.startsAt)} to {timeOf(slot.endsAt)}
             </span>
           )}
-          <span className="block truncate text-xs text-gray-500">{[PURPOSES[visit.purpose].label, visit.district].filter(Boolean).join(" · ")}</span>
+          <span className="block truncate text-xs text-gray-500">{[visitLabel(visit), visit.district].filter(Boolean).join(" · ")}</span>
+          {visit.attention[0] && <span className="block truncate text-xs font-semibold text-red-600">{ATTENTION[visit.attention[0]]}</span>}
         </span>
         {leadName && (
           <span title={leadName} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-semibold text-orange-800">
@@ -52,71 +44,30 @@ function Row({ visit, technicians, onSelect }: { visit: CalendarVisit; technicia
   );
 }
 
-export function VisitList({
-  visits,
-  technicians,
-  now,
-  tab,
-  onTab,
-  onSelect,
-}: {
-  visits: CalendarVisit[];
-  technicians: Technician[];
-  now: number;
-  tab: ListTab;
-  onTab: (tab: ListTab) => void;
-  onSelect: (id: string) => void;
-}) {
-  const booked = visits
-    .filter((visit) => visit.status === "confirmed")
-    .sort((a, b) => Date.parse(a.confirmedStartsAt!) - Date.parse(b.confirmedStartsAt!));
-  const over = (visit: CalendarVisit) => Date.parse(visit.confirmedEndsAt!) < now;
-
-  /** The first group of a tab needs no title; the second appears only when it holds something. */
-  const groups =
-    tab === "requests"
-      ? [
-          { title: null, empty: "No new requests", items: visits.filter((visit) => visit.status === "requested") },
-          { title: "Awaiting customer", empty: null, items: visits.filter((visit) => visit.status === "alternatives_offered") },
-        ]
-      : [
-          { title: null, empty: "No booked visits", items: booked.filter((visit) => !over(visit)) },
-          { title: "Outcome due", empty: null, items: booked.filter(over) },
-        ];
+export function VisitList({ visits, technicians, onSelect }: { visits: CalendarVisit[]; technicians: Technician[]; onSelect: (id: string) => void }) {
+  const byTime = (a: CalendarVisit, b: CalendarVisit) => Date.parse(a.confirmedStartsAt!) - Date.parse(b.confirmedStartsAt!);
+  const flagged = visits.filter((visit) => visit.attention.length > 0).sort(byTime);
+  const booked = visits.filter((visit) => visit.status === "confirmed" && !visit.attention.length).sort(byTime);
+  const rows = (items: CalendarVisit[], divide: string) => (
+    <ul className={`divide-y ${divide}`}>
+      {items.map((visit) => (
+        <Row key={visit.id} visit={visit} technicians={technicians} onSelect={onSelect} />
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
-        {TABS.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={tab === value}
-            onClick={() => onTab(value)}
-            className={`rounded-md px-2 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:outline-none ${tab === value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {groups.map(
-        ({ title, empty, items }) =>
-          (empty || items.length > 0) && (
-            <section key={title ?? "main"}>
-              {title && <h2 className="pt-2 text-[10px] font-semibold tracking-wider text-gray-400 uppercase">{title}</h2>}
-              {items.length === 0 ? (
-                <p className="py-8 text-center text-sm text-gray-500">{empty}</p>
-              ) : (
-                <ul className="divide-y divide-gray-100">
-                  {items.map((visit) => (
-                    <Row key={visit.id} visit={visit} technicians={technicians} onSelect={onSelect} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          ),
+    <div className="flex flex-col gap-3">
+      {flagged.length > 0 && (
+        <section className="rounded-lg border border-red-200 bg-red-50/40 px-1.5 pt-2">
+          <h2 className="px-1.5 text-xs font-semibold text-red-700">Needs attention</h2>
+          {rows(flagged, "divide-red-100")}
+        </section>
       )}
+      <section>
+        <h2 className="text-sm font-semibold text-gray-900">Booked</h2>
+        {booked.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No booked visits</p> : rows(booked, "divide-gray-100")}
+      </section>
     </div>
   );
 }

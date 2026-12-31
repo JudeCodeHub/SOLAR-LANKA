@@ -117,19 +117,3 @@ export const ProductListingUpdateSchema = z
     }
   });
 export type ProductListingUpdate = z.infer<typeof ProductListingUpdateSchema>;
-
-export interface ProductListingView {
-  id: string;
-  kind: 'panel' | 'inverter';
-  brand: string;
-  model: string;
-  isArchived: boolean;
-  imageUrls: string[] | null;
-  datasheetUrls: string[] | null;
-  sourceUrl: string | null;
-  indicativePrice: string | null;
-  currency: string | null;
-  isDemoPrice: boolean;
-  companyClaim: string | null;
-  createdAt: string;
-}

@@ -14,20 +14,8 @@ import type { CompanyMembership } from '../companies/company-permission.guard.js
 import { RequireCompanyPermission } from '../companies/company-permission.decorator.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
 import { Action, Scope } from '../permissions/permissions.js';
-import {
-  BookSchema,
-  ConfirmSchema,
-  MoveSchema,
-  ProposeSchema,
-  StaffCancelSchema,
-} from './site-visits.schemas.js';
-import type {
-  Book,
-  Cancel,
-  Confirm,
-  Move,
-  Propose,
-} from './site-visits.schemas.js';
+import { BookSchema, CancelSchema, MoveSchema } from './site-visits.schemas.js';
+import type { Book, Cancel, Move } from './site-visits.schemas.js';
 import { SiteVisitsService } from './site-visits.service.js';
 
 /** Ported from the FastAPI backend's `app/api/routes/site_visits.py` (`company_router`). */
@@ -80,49 +68,13 @@ export class CompanySiteVisitsController {
     );
   }
 
-  @Post(':visitId/confirm')
-  @Header('Cache-Control', 'no-store')
-  @RequireCompanyPermission(Action.INSTALLATION_ASSIGN, Scope.COMPANY)
-  async confirm(
-    @Param('installationId') installationId: string,
-    @Param('visitId') visitId: string,
-    @Body({ schema: ConfirmSchema }) body: Confirm,
-    @CurrentMembership() membership: CompanyMembership,
-  ) {
-    return this.siteVisits.confirmVisit(
-      installationId,
-      visitId,
-      membership.companyId,
-      membership.userId,
-      body,
-    );
-  }
-
-  @Post(':visitId/propose')
-  @Header('Cache-Control', 'no-store')
-  @RequireCompanyPermission(Action.INSTALLATION_ASSIGN, Scope.COMPANY)
-  async propose(
-    @Param('installationId') installationId: string,
-    @Param('visitId') visitId: string,
-    @Body({ schema: ProposeSchema }) body: Propose,
-    @CurrentMembership() membership: CompanyMembership,
-  ) {
-    return this.siteVisits.proposeAlternatives(
-      installationId,
-      visitId,
-      membership.companyId,
-      membership.userId,
-      body,
-    );
-  }
-
   @Post(':visitId/cancel')
   @Header('Cache-Control', 'no-store')
   @RequireCompanyPermission(Action.INSTALLATION_ASSIGN, Scope.COMPANY)
   async cancel(
     @Param('installationId') installationId: string,
     @Param('visitId') visitId: string,
-    @Body({ schema: StaffCancelSchema }) body: Cancel,
+    @Body({ schema: CancelSchema }) body: Cancel,
     @CurrentMembership() membership: CompanyMembership,
   ) {
     return this.siteVisits.companyCancel(

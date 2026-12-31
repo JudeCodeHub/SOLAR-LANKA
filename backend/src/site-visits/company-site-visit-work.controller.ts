@@ -19,10 +19,13 @@ import { CurrentMembership } from '../companies/current-membership.decorator.js'
 import { evidenceStorage } from '../common/evidence-storage.js';
 import { Action, Scope } from '../permissions/permissions.js';
 import {
-  CompleteBodySchema,
+  CompanyCompleteBodySchema,
   NoteBodySchema,
 } from './site-visit-work.schemas.js';
-import type { CompleteBody, NoteBody } from './site-visit-work.schemas.js';
+import type {
+  CompanyCompleteBody,
+  NoteBody,
+} from './site-visit-work.schemas.js';
 import { SiteVisitWorkService } from './site-visit-work.service.js';
 
 /** Ported from the FastAPI backend's `app/api/routes/site_visit_work.py` (`company_router`). */
@@ -50,7 +53,7 @@ export class CompanySiteVisitWorkController {
   async complete(
     @Param('installationId') installationId: string,
     @Param('visitId') visitId: string,
-    @Body({ schema: CompleteBodySchema }) body: CompleteBody,
+    @Body({ schema: CompanyCompleteBodySchema }) body: CompanyCompleteBody,
     @CurrentMembership() membership: CompanyMembership,
   ) {
     return this.work.companyComplete(

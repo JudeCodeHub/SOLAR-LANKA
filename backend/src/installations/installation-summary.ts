@@ -17,10 +17,11 @@ interface Event {
   createdAt: string;
 }
 
-export type JobStatus = 'not_started' | 'in_progress' | 'delayed' | 'completed';
+export type JobStatus =
+  'not_started' | 'in_progress' | 'delayed' | 'completed' | 'cancelled';
 
 /** Where a job stands. `events` must be in the order they happened. */
-export function summarise(steps: Step[], events: Event[]) {
+export function summarise(steps: Step[], events: Event[], cancelled = false) {
   const ordered = [...steps].sort((a, b) => a.position - b.position);
   const done = ordered.filter(
     (s) => s.status === MilestoneStatus.COMPLETED,
@@ -38,7 +39,8 @@ export function summarise(steps: Step[], events: Event[]) {
       : null;
 
   let status: JobStatus = 'in_progress';
-  if (!current) status = 'completed';
+  if (cancelled) status = 'cancelled';
+  else if (!current) status = 'completed';
   else if (delay) status = 'delayed';
   else if (done === 0 && current.status === MilestoneStatus.PENDING) {
     status = 'not_started';

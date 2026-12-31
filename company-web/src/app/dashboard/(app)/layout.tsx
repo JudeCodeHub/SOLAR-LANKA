@@ -14,9 +14,9 @@ import { getAuthToken } from "@/lib/auth-client";
 
 export default function DashboardAppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  // The requests inbox and the product form fill the window and scroll inside their own panes.
+  // The requests inbox, the chats and the product form fill the window and scroll inside their own panes.
   const pathname = usePathname();
-  const fitsWindow = pathname.startsWith("/dashboard/requests") || pathname.startsWith("/dashboard/products/");
+  const fitsWindow = pathname.startsWith("/dashboard/requests") || pathname.startsWith("/dashboard/messages") || pathname.startsWith("/dashboard/products/");
   const [company, setCompany] = useState<Company | null>(null);
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export default function DashboardAppLayout({ children }: { children: React.React
         </div>
         <DashboardTopBar companyName={company?.name ?? ""} logoUrl={company?.logo?.url ?? null} />
         <DashboardDock />
-        <main className={`px-4 py-8 sm:px-6 md:pl-[104px] ${fitsWindow ? "lg:min-h-0 lg:flex-1 lg:pt-6 lg:pb-0" : ""}`}>
+        <main className={`px-4 py-8 sm:px-6 md:pl-[128px] ${fitsWindow ? `lg:min-h-0 lg:flex-1 lg:pb-0 ${pathname.startsWith("/dashboard/messages") ? "lg:pt-0" : "lg:pt-6"}` : ""}`}>
           <div className={`mx-auto max-w-[1600px] ${fitsWindow ? "lg:h-full" : ""}`}>
             <ConfirmProvider>{children}</ConfirmProvider>
           </div>

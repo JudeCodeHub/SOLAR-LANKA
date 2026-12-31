@@ -21,6 +21,7 @@ import {
   quotations,
   requestDeliveries,
   installations,
+  siteVisits,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import {
@@ -34,6 +35,11 @@ import {
   milestoneOutboxEvent,
   startNextStep,
 } from './installations.service.js';
+import { announceStepDone, tellTechnician } from '../messages/auto-messages.js';
+import { requireActive } from './installation-scope.js';
+import { requirePayment } from './step-payments.js';
+import { closeStepVisits } from '../site-visits/visit-events.js';
+import { canSendFrom } from '../site-visits/visit-steps.js';
 
 export const MAX_PHOTOS = 6;
 
@@ -51,14 +57,10 @@ export class InstallationSubmissionsService {
     @InjectDrizzle() private readonly db: NodePgDatabase<typeof schema>,
   ) {}
 
-  /** Only this job's supervisor, while still an active technician of the company. */
-  private async assertSupervisor(
-    tx: Tx,
-    installationId: string,
-    userId: string,
-  ) {
+  /** Someone who goes to this job and still works for the company. */
+  private async assertOnJob(tx: Tx, installationId: string, userId: string) {
     const [row] = await tx
-      .select({ isSupervisor: installationAssignments.isSupervisor })
+      .select({ id: installationAssignments.id })
       .from(installations)
       .innerJoin(
         installationAssignments,
@@ -89,8 +91,29 @@ export class InstallationSubmissionsService {
       .for('update', { of: installations });
     // An unassigned job and a job that does not exist look the same.
     if (!row) throw new NotFoundException();
-    if (!row.isSupervisor) {
-      throw new BusinessConflict('Only the supervisor can send photographs.');
+  }
+
+  /** Only the lead of a visit for this step sends photographs, from its day. */
+  private async assertLead(
+    tx: Tx,
+    installationId: string,
+    stepKind: string,
+    userId: string,
+  ) {
+    const visits = await tx
+      .select()
+      .from(siteVisits)
+      .where(
+        and(
+          eq(siteVisits.installationId, installationId),
+          eq(siteVisits.technicianId, userId),
+          eq(siteVisits.status, 'confirmed'),
+        ),
+      );
+    if (!visits.some((visit) => canSendFrom(visit, stepKind))) {
+      throw new BusinessConflict(
+        'Only the lead of a visit can send photographs, from the day of the visit.',
+      );
     }
   }
 
@@ -130,8 +153,10 @@ export class InstallationSubmissionsService {
     const saved: string[] = [];
     try {
       return await this.db.transaction(async (tx) => {
-        await this.assertSupervisor(tx, installationId, userId);
-        await this.step(tx, installationId, milestoneId);
+        await this.assertOnJob(tx, installationId, userId);
+        requireActive(await installationForScope(tx, installationId, {}));
+        const current = await this.step(tx, installationId, milestoneId);
+        await this.assertLead(tx, installationId, current.kind, userId);
         const [waiting] = await tx
           .select({ id: installationSubmissions.id })
           .from(installationSubmissions)
@@ -195,7 +220,11 @@ export class InstallationSubmissionsService {
     submissionId: string,
     companyId: string,
   ) {
-    await installationForScope(tx, installationId, { companyId, lock: true });
+    const job = await installationForScope(tx, installationId, {
+      companyId,
+      lock: true,
+    });
+    requireActive(job);
     const [row] = await tx
       .select({ submission: installationSubmissions })
       .from(installationSubmissions)
@@ -235,6 +264,7 @@ export class InstallationSubmissionsService {
         submissionId,
         companyId,
       );
+      await requirePayment(tx, installationId, step.kind);
       const [kind] = REQUIRED_EVIDENCE[step.kind as InstallationMilestone];
       await tx
         .update(installationMilestones)
@@ -271,7 +301,9 @@ export class InstallationSubmissionsService {
             installationId,
           ),
         );
+      await closeStepVisits(tx, installationId, step.kind, actorId);
       await startNextStep(tx, step, actorId);
+      await announceStepDone(tx, step);
       return { id: submission.id, status: 'approved' };
     });
   }
@@ -300,6 +332,14 @@ export class InstallationSubmissionsService {
           reviewedAt: new Date().toISOString(),
         })
         .where(eq(installationSubmissions.id, submission.id));
+      await tellTechnician(
+        tx,
+        installationId,
+        submission.submittedBy,
+        `returned:${submission.id}`,
+        (customer) =>
+          `Your photographs for ${customer} were returned.\nReason: ${reason}`,
+      );
       return { id: submission.id, status: 'returned' };
     });
   }

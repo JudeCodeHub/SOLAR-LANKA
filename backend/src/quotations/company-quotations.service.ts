@@ -91,6 +91,7 @@ export class CompanyQuotationsService {
         )`,
         currency: quotationRevisions.currency,
         sentAt: quotationRevisions.sentAt,
+        customerId: quotationRequests.customerId,
         customerName: user.name,
         customerImage: user.image,
         acceptedAt: installations.createdAt,

@@ -20,7 +20,7 @@ export enum AssetCategory {
   COMPANY_CREDENTIAL_DOCUMENT = 'company_credential_document',
   QUOTATION_DOCUMENT = 'quotation_document',
   INSTALLATION_EVIDENCE = 'installation_evidence',
-  SUPPORT_EVIDENCE = 'support_evidence',
+  MESSAGE_ATTACHMENT = 'message_attachment',
 }
 
 export enum ParentKind {
@@ -28,7 +28,7 @@ export enum ParentKind {
   COMPANY = 'company',
   QUOTATION_REVISION = 'quotation_revision',
   INSTALLATION = 'installation',
-  SUPPORT_CASE = 'support_case',
+  CONVERSATION = 'conversation',
 }
 
 export interface AssetPolicy {
@@ -86,13 +86,14 @@ export const POLICIES: Readonly<Record<AssetCategory, AssetPolicy>> = {
     parentKind: ParentKind.INSTALLATION,
     visibility: Visibility.PRIVATE,
     maxBytes: 8 * MIB,
-    mimeTypes: IMAGE_TYPES,
+    // Designs and permits are attached as documents.
+    mimeTypes: new Set([...IMAGE_TYPES, ...PDF_TYPES]),
   },
-  [AssetCategory.SUPPORT_EVIDENCE]: {
-    parentKind: ParentKind.SUPPORT_CASE,
+  [AssetCategory.MESSAGE_ATTACHMENT]: {
+    parentKind: ParentKind.CONVERSATION,
     visibility: Visibility.PRIVATE,
     maxBytes: 8 * MIB,
-    mimeTypes: IMAGE_TYPES,
+    mimeTypes: new Set([...IMAGE_TYPES, ...PDF_TYPES]),
   },
 };
 

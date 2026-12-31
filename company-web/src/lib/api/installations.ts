@@ -35,7 +35,7 @@ export const MILESTONE_REQUIRED_EVIDENCE: Record<MilestoneKind, { kind: string; 
   customer_handover: { kind: "handover_acknowledgement", label: "Handover acknowledgement" },
 };
 
-export type JobStatus = "not_started" | "in_progress" | "delayed" | "completed";
+export type JobStatus = "not_started" | "in_progress" | "delayed" | "completed" | "cancelled";
 
 /** Whose installation it is, where, and how large. */
 export type Job = {
@@ -93,6 +93,7 @@ export type InstallationDetail = Job & {
   id: string;
   acceptedRevisionId: string;
   createdAt: string;
+  cancelledAt: string | null;
   milestones: Milestone[];
   history: MilestoneEvent[];
   submissions: Submission[];
@@ -116,6 +117,11 @@ export function listInstallations(
 
 export function getInstallation(companyId: string, installationId: string, token: string | null) {
   return apiFetch<InstallationDetail>(`${base(companyId)}/${installationId}`, { token });
+}
+
+/** Stops the job for good; booked visits are cancelled and everyone is told. */
+export function cancelInstallation(companyId: string, installationId: string, token: string | null) {
+  return apiFetch(`${base(companyId)}/${installationId}/cancel`, { method: "POST", token });
 }
 
 export function transitionMilestone(
@@ -171,15 +177,7 @@ export function listTechnicians(companyId: string, token: string | null) {
 }
 
 export function listAssignments(companyId: string, installationId: string, token: string | null) {
-  return apiFetch<{ id: string; technicianId: string; isSupervisor: boolean }[]>(`${base(companyId)}/${installationId}/assignments`, { token });
-}
-
-export function assignTechnician(companyId: string, installationId: string, userId: string, token: string | null) {
-  return apiFetch(`${base(companyId)}/${installationId}/assignments`, { method: "POST", token, body: { userId } });
-}
-
-export function unassignTechnician(companyId: string, installationId: string, technicianId: string, token: string | null) {
-  return apiFetch<void>(`${base(companyId)}/${installationId}/assignments/${technicianId}`, { method: "DELETE", token });
+  return apiFetch<{ id: string; technicianId: string }[]>(`${base(companyId)}/${installationId}/assignments`, { token });
 }
 
 export function approveSubmission(companyId: string, installationId: string, submissionId: string, token: string | null) {
@@ -190,6 +188,3 @@ export function returnSubmission(companyId: string, installationId: string, subm
   return apiFetch(`${base(companyId)}/${installationId}/submissions/${submissionId}/return`, { method: "POST", token, body: { reason } });
 }
 
-export function makeSupervisor(companyId: string, installationId: string, technicianId: string, token: string | null) {
-  return apiFetch<void>(`${base(companyId)}/${installationId}/assignments/${technicianId}/supervisor`, { method: "PUT", token });
-}

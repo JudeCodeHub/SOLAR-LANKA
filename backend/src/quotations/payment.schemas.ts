@@ -26,3 +26,10 @@ export const PaymentCreateSchema = z
   })
   .strict();
 export type PaymentCreate = z.infer<typeof PaymentCreateSchema>;
+
+export const RepairChargeSchema = z
+  .object({
+    amount: z.number().min(1).max(1e12).multipleOf(0.01).nullable(),
+  })
+  .strict();
+export type RepairCharge = z.infer<typeof RepairChargeSchema>;

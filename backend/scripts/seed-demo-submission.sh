@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dummy proof from a technician: three photographs waiting for review on the
 # equipment delivery step of Chaminda Rathnayake's installation. Run
-# seed-demo-installation-in-progress.sql first. Safe to run again: it replaces
+# seed-demo-operations.sql first. Safe to run again: it replaces
 # the earlier dummy submission only while that one has not been approved.
 #
 #   bash backend/scripts/seed-demo-submission.sh
@@ -41,11 +41,6 @@ WHERE NOT EXISTS (
   SELECT 1 FROM installation_assignments x, demo
   WHERE x.installation_id = 'd00d7a06-0000-4000-8000-000000000004' AND x.technician_id = demo.technician
 );
-
-UPDATE installation_assignments SET is_supervisor = true
-FROM demo
-WHERE installation_id = 'd00d7a06-0000-4000-8000-000000000004' AND technician_id = demo.technician
-  AND NOT EXISTS (SELECT 1 FROM installation_assignments WHERE installation_id = 'd00d7a06-0000-4000-8000-000000000004' AND is_supervisor);
 
 INSERT INTO media_assets (id, provider, provider_file_id, owner_user_id, category, parent_kind, parent_id, visibility)
 SELECT ('d00d7a0b-0000-4000-8000-00000000000' || n)::uuid, 'local_private', 'd00d7a0900004000800000000000000' || n,

@@ -1,92 +1,46 @@
 import { z } from 'zod';
 
-import { DEFAULT_TIMEZONE, MAX_SLOTS } from './site-visit-rules.js';
-
 /** Ported from the FastAPI backend's `app/api/schemas/site_visits.py`. */
-export const PurposeSchema = z.enum([
-  'survey',
-  'installation',
-  'inspection',
-  'repair',
-]);
-
 const helperIds = z.array(z.string().uuid()).max(5).default([]);
-
-const SlotInputSchema = z
-  .object({ startsAt: z.string(), endsAt: z.string() })
-  .strict();
-
-export const SiteVisitCreateSchema = z
-  .object({
-    timezone: z.string().max(64).default(DEFAULT_TIMEZONE),
-    slots: z.array(SlotInputSchema).min(1).max(MAX_SLOTS),
-    note: z.string().max(1000).nullable().default(null),
-    purpose: PurposeSchema.default('survey'),
-  })
-  .strict();
-export type SiteVisitCreate = z.infer<typeof SiteVisitCreateSchema>;
-
-export const RescheduleSchema = z
-  .object({
-    slots: z.array(SlotInputSchema).min(1).max(MAX_SLOTS),
-    note: z.string().max(1000).nullable().default(null),
-  })
-  .strict();
-export type Reschedule = z.infer<typeof RescheduleSchema>;
-
-export const ConfirmSchema = z
-  .object({
-    slotId: z.string().uuid(),
-    technicianId: z.string().uuid(),
-    helperIds,
-    purpose: PurposeSchema.optional(),
-  })
-  .strict();
-export type Confirm = z.infer<typeof ConfirmSchema>;
-
-export const ProposeSchema = z
-  .object({
-    slots: z.array(SlotInputSchema).min(1).max(MAX_SLOTS),
-    technicianId: z.string().uuid(),
-  })
-  .strict();
-export type Propose = z.infer<typeof ProposeSchema>;
-
-export const AcceptSchema = z.object({ slotId: z.string().uuid() }).strict();
-export type Accept = z.infer<typeof AcceptSchema>;
 
 export const CancelSchema = z
   .object({ reason: z.string().max(1000).nullable().default(null) })
   .strict();
 export type Cancel = z.infer<typeof CancelSchema>;
 
-/** A visit the office arranges itself, for example by telephone. */
+const crewAndTime = {
+  startsAt: z.string(),
+  endsAt: z.string(),
+  technicianId: z.string().uuid(),
+  helperIds,
+  // A delivery visit may also carry the installation work.
+  includesInstallation: z.boolean().default(false),
+};
+
+/** The step is not asked for: a visit is always for the job's current step. */
 export const BookSchema = z
   .object({
-    purpose: PurposeSchema,
-    startsAt: z.string(),
-    endsAt: z.string(),
-    technicianId: z.string().uuid(),
-    helperIds,
+    ...crewAndTime,
     note: z.string().max(1000).nullable().default(null),
   })
   .strict();
 export type Book = z.infer<typeof BookSchema>;
 
-export const MoveSchema = z
-  .object({
-    startsAt: z.string(),
-    endsAt: z.string(),
-    technicianId: z.string().uuid(),
-    helperIds,
-    reason: z.string().trim().min(1).max(1000),
-  })
-  .strict();
+export const MoveSchema = z.object(crewAndTime).strict();
 export type Move = z.infer<typeof MoveSchema>;
 
-export const StaffCancelSchema = z
-  .object({ reason: z.string().trim().min(1).max(1000) })
-  .strict();
+export const LeaveSchema = z
+  .object({
+    technicianId: z.string().uuid(),
+    startsOn: z.iso.date(),
+    endsOn: z.iso.date(),
+  })
+  .strict()
+  .refine(
+    (leave) => leave.endsOn >= leave.startsOn,
+    'The end date is before the start date.',
+  );
+export type LeaveCreate = z.infer<typeof LeaveSchema>;
 
 export const CalendarQuerySchema = z.object({
   from: z.iso.datetime({ offset: true }),

@@ -182,6 +182,9 @@ export const companies = pgTable(
     publicationStatus: varchar('publication_status', { length: 16 })
       .default('draft')
       .notNull(),
+    supportRepliesAdded: boolean('support_replies_added')
+      .default(false)
+      .notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
@@ -685,6 +688,11 @@ export const installations = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    cancelledAt: timestamp('cancelled_at', {
+      withTimezone: true,
+      mode: 'string',
+    }),
+    cancelledBy: uuid('cancelled_by'),
   },
   (table) => [
     foreignKey({
@@ -1050,7 +1058,6 @@ export const installationAssignments = pgTable(
     id: uuid().primaryKey().notNull(),
     installationId: uuid('installation_id').notNull(),
     technicianId: uuid('technician_id').notNull(),
-    isSupervisor: boolean('is_supervisor').default(false).notNull(),
     assignedBy: uuid('assigned_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
@@ -1180,6 +1187,7 @@ export const siteVisits = pgTable(
   {
     id: uuid().primaryKey().notNull(),
     installationId: uuid('installation_id').notNull(),
+    supportCaseId: uuid('support_case_id'),
     requestedBy: uuid('requested_by').notNull(),
     status: varchar({ length: 24 }).notNull(),
     timezone: varchar({ length: 64 }).notNull(),
@@ -1204,6 +1212,11 @@ export const siteVisits = pgTable(
     completionSummary: text('completion_summary'),
     purpose: varchar({ length: 16 }).default('survey').notNull(),
     outcome: varchar({ length: 24 }),
+    // What a finished repair is charged.
+    charge: numeric({ precision: 18, scale: 2 }),
+    includesInstallation: boolean('includes_installation')
+      .default(false)
+      .notNull(),
   },
   (table) => [
     index('ix_site_visits_installation_id').using(
@@ -1241,7 +1254,7 @@ export const siteVisits = pgTable(
     ),
     check(
       'ck_site_visits_status',
-      sql`(status)::text = ANY ((ARRAY['requested'::character varying, 'alternatives_offered'::character varying, 'confirmed'::character varying, 'cancelled'::character varying, 'completed'::character varying])::text[])`,
+      sql`(status)::text = ANY ((ARRAY['confirmed'::character varying, 'cancelled'::character varying, 'completed'::character varying])::text[])`,
     ),
   ],
 );
@@ -1384,6 +1397,7 @@ export const supportCases = pgTable(
     symptom: text().notNull(),
     observedCode: varchar('observed_code', { length: 64 }),
     unsafeNow: boolean('unsafe_now').notNull(),
+    openedBy: uuid('opened_by'),
     status: varchar({ length: 16 }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
@@ -1909,12 +1923,13 @@ export const promotions = pgTable(
   ],
 );
 
-/** Money a company records as received against an accepted quotation. */
+/** Money a company records as received, for an installation or a repair. */
 export const quotationPayments = pgTable(
   'quotation_payments',
   {
     id: uuid().primaryKey().notNull(),
-    revisionId: uuid('revision_id').notNull(),
+    revisionId: uuid('revision_id'),
+    visitId: uuid('visit_id'),
     amount: numeric({ precision: 18, scale: 2 }).notNull(),
     paidOn: date('paid_on', { mode: 'string' }).notNull(),
     method: varchar({ length: 16 }).notNull(),
@@ -1925,6 +1940,16 @@ export const quotationPayments = pgTable(
   },
   (table) => [
     index('ix_quotation_payments_revision').on(table.revisionId),
+    index('ix_quotation_payments_visit').on(table.visitId),
+    foreignKey({
+      columns: [table.visitId],
+      foreignColumns: [siteVisits.id],
+      name: 'fk_quotation_payments_visit',
+    }).onDelete('restrict'),
+    check(
+      'ck_quotation_payments_bill',
+      sql`num_nonnulls(revision_id, visit_id) = 1`,
+    ),
     foreignKey({
       columns: [table.revisionId],
       foreignColumns: [quotationRevisions.id],
@@ -1969,5 +1994,71 @@ export const installationSubmissions = pgTable(
       foreignColumns: [appUsers.id],
       name: 'installation_submissions_submitted_by_fkey',
     }).onDelete('restrict'),
+  ],
+);
+
+export const supportSavedReplies = pgTable('support_saved_replies', {
+  id: uuid().primaryKey().notNull(),
+  companyId: uuid('company_id').notNull(),
+  title: varchar({ length: 80 }).notNull(),
+  body: text().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+    .default(sql`clock_timestamp()`)
+    .notNull(),
+});
+
+export const technicianLeave = pgTable('technician_leave', {
+  id: uuid().primaryKey().notNull(),
+  companyId: uuid('company_id').notNull(),
+  technicianId: uuid('technician_id').notNull(),
+  startsOn: date('starts_on', { mode: 'string' }).notNull(),
+  endsOn: date('ends_on', { mode: 'string' }).notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+    .defaultNow()
+    .notNull(),
+});
+
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: uuid().primaryKey().notNull(),
+    companyId: uuid('company_id').notNull(),
+    personId: uuid('person_id').notNull(),
+    kind: varchar({ length: 16 }).$type<'customer' | 'technician'>().notNull(),
+    staffReadAt: timestamp('staff_read_at', {
+      withTimezone: true,
+      mode: 'string',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique('uq_conversations_person').on(table.companyId, table.personId),
+  ],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid().primaryKey().notNull(),
+    conversationId: uuid('conversation_id').notNull(),
+    sender: varchar({ length: 8 })
+      .$type<'staff' | 'person' | 'system'>()
+      .notNull(),
+    senderId: uuid('sender_id'),
+    body: text().default('').notNull(),
+    fileId: varchar('file_id', { length: 32 }),
+    fileType: varchar('file_type', { length: 64 }),
+    fileName: varchar('file_name', { length: 200 }),
+    eventKey: varchar('event_key', { length: 200 }),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
+  },
+  (table) => [
+    unique('messages_event_key_key').on(table.eventKey),
+    index('ix_messages_conversation').on(table.conversationId, table.createdAt),
   ],
 );

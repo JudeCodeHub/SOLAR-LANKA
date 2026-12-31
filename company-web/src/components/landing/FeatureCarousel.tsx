@@ -109,12 +109,12 @@ const FEATURES = [
       "Confirm site visits, assign a technician, and track installation milestones in one shared timeline.",
   },
   {
-    id: "support",
-    label: "Support",
+    id: "messages",
+    label: "Messages",
     icon: TeamGlyph,
     image: pexelsUrl("19205947"),
     description:
-      "Generate invite codes for your team and assign support cases to the right technician.",
+      "Invite your team, then chat with customers and technicians from one place.",
   },
 ];
 

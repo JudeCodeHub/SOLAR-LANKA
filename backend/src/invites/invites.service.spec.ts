@@ -60,7 +60,9 @@ describe('InvitesService', () => {
     await db
       .delete(companyMemberships)
       .where(eq(companyMemberships.companyId, companyId));
-    await db.delete(companyInvites).where(eq(companyInvites.companyId, companyId));
+    await db
+      .delete(companyInvites)
+      .where(eq(companyInvites.companyId, companyId));
     await db.delete(auditEvents).where(eq(auditEvents.companyId, companyId));
     await db.delete(appUsers).where(eq(appUsers.id, adminId));
     await db.delete(appUsers).where(eq(appUsers.id, joinerAppUserId));
@@ -94,7 +96,9 @@ describe('InvitesService', () => {
 
   it('marks the invite used and refuses a second use', async () => {
     const invites = await service.listInvites(companyId);
-    expect(invites.find((i) => i.id === inviteId)).toMatchObject({ status: 'used' });
+    expect(invites.find((i) => i.id === inviteId)).toMatchObject({
+      status: 'used',
+    });
     await expect(service.acceptInvite(joinerAppUserId, code)).rejects.toThrow();
   });
 
@@ -112,6 +116,8 @@ describe('InvitesService', () => {
     const fresh = await service.createInvite(companyId, adminId);
     await service.revokeInvite(companyId, fresh.id, adminId);
     const invites = await service.listInvites(companyId);
-    expect(invites.find((i) => i.id === fresh.id)).toMatchObject({ status: 'revoked' });
+    expect(invites.find((i) => i.id === fresh.id)).toMatchObject({
+      status: 'revoked',
+    });
   });
 });

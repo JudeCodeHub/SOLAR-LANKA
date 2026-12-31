@@ -63,10 +63,11 @@ export async function apiBlob(path: string, token: string | null): Promise<Blob>
 /** Multipart upload —no Content-Type set so fetch adds the multipart boundary itself. */
 export async function apiUpload<T>(
   path: string,
-  options: { file: File; token: string | null },
+  options: { file: File | null; fields?: Record<string, string>; token: string | null },
 ): Promise<T> {
   const form = new FormData();
-  form.set("file", options.file);
+  for (const [name, value] of Object.entries(options.fields ?? {})) form.set(name, value);
+  if (options.file) form.set("file", options.file);
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     headers: {
