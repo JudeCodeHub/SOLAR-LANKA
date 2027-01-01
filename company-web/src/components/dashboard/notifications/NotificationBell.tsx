@@ -10,10 +10,7 @@ import { useNotifications } from "./NotificationsContext";
 const ID = "notification-menu";
 const SHOWN = 5;
 
-/**
- * The bell and its popup: beside the button on a wide screen, up from the
- * bottom on a phone. The browser closes it on Escape or an outside press.
- */
+/** The bell and popup, which rises from the bottom on a phone. */
 export function NotificationBell() {
   const { items, unread, online, markAllRead } = useNotifications();
   const button = useRef<HTMLButtonElement>(null);

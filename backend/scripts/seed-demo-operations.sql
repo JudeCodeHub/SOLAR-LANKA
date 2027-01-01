@@ -1,22 +1,4 @@
--- Sample installations and site visits for "XYZ Ceylon works",
--- consistent with each other. Development only.
---
--- It first DELETES every installation of that company, with its quotation,
--- payments and visits. Requests without an installation stay.
--- Needs seed-demo-new-requests.sql, seed-demo-technicians.sql and the demo
--- customers to have been run before.
---
---   docker exec -i solarlanka-postgres-1 psql -v ON_ERROR_STOP=1 -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-operations.sql
---   bash backend/scripts/seed-demo-submission.sh   # photographs waiting for review
---
---   Customer                Installation          Visit                        Repair charge
---   Dilani Jayawardena      completed             repair booked                none yet
---   Ruwan Fernando          completed             repair, outcome due          none yet
---   Kumari Silva            completed             repair done                  4,500 unpaid
---   Chaminda Rathnayake     equipment delivery    delivery and installation
---   Priya Nadarajah         site survey           survey booked
---   Sanduni Wickramasinghe  site survey           none yet: book it
+-- DELETES the demo company's installations, then adds sample installations and visits. Run new-requests and technicians first.
 
 BEGIN;
 

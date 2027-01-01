@@ -9,11 +9,7 @@ import type { Request } from 'express';
 import { BetterAuthVerificationService } from './better-auth-verification.service.js';
 import { UsersService } from './users.service.js';
 
-/**
- * Ported from the FastAPI backend's `app/api/dependencies.py::require_local_user`:
- * verify identity, then provision/load the local user, then reject a
- * suspended account or an inactive provider state.
- */
+/** Verifies identity, loads the local user, and rejects suspended or inactive accounts. */
 @Injectable()
 export class RequireLocalUserGuard implements CanActivate {
   constructor(

@@ -9,10 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * The server answers `{ error: { message, issues } }`. A validation failure is
- * described by its first issue, which is more exact than the general message.
- */
+/** A validation failure shows its first issue, which is more exact than the general message. */
 function errorMessage(body: unknown): string | undefined {
   const { error } = (body ?? {}) as { error?: { message?: string; issues?: { message?: string }[] } };
   return error?.issues?.[0]?.message ?? error?.message;

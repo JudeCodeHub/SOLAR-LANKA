@@ -1,9 +1,6 @@
 import { PUBLIC_MESSAGES, ErrorCode } from './error-codes.js';
 
-/**
- * An expected state conflict; callers supply a fixed, user-safe message only.
- * Ported from the FastAPI backend's `app/api/errors.py::BusinessConflict`.
- */
+/** An expected state conflict. Pass only a fixed message that is safe to show. */
 export class BusinessConflict extends Error {
   readonly publicMessage: string;
 

@@ -20,12 +20,7 @@ import type { AppUser } from '../auth/users.service.js';
 import { AssetCategory } from '../common/media-policy.js';
 import { authorizeUpload } from './authorize-upload.js';
 
-/**
- * Covers the authorization gap this session fixed: company staff (not just
- * platform_admin) managing their own company's products must be able to
- * upload that product's image/datasheet, matching the "companies post their
- * own listings" model in docs/MULTI_APP_PLAN.md.
- */
+/** Company staff must be able to upload files for their own company's products. */
 describe('authorizeUpload (product media)', () => {
   let moduleRef: TestingModule;
   let db: NodePgDatabase<typeof schema>;

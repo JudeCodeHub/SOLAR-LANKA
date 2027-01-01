@@ -75,8 +75,7 @@ export default function DashboardPage() {
     };
   }, [router]);
 
-  // While the submission is still under review, keep checking in the
-  // background so an approval or rejection shows up without a manual refresh.
+  // Keeps checking while under review, so the decision appears without a refresh.
   useEffect(() => {
     if (!companyId || company?.publicationStatus !== "pending") return;
     const token = getAuthToken();

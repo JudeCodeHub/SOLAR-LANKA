@@ -16,10 +16,7 @@ const DISPATCH_INTERVAL_MS = 2_000;
 // An unreachable Redis must not hold the database row locked.
 const QUEUE_TIMEOUT_MS = 5_000;
 
-/**
- * Moves outbox rows onto the job queue; `JobsProcessor` does the work, and
- * retries it with growing pauses when it fails.
- */
+/** Moves outbox rows to the job queue, which retries failures. */
 export async function dispatchOutbox(
   db: NodePgDatabase<typeof schema>,
   queue: Pick<Queue, 'add'>,

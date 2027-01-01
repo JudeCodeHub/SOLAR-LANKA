@@ -13,11 +13,7 @@ import { saveNotifications } from './workflow-notifications.service.js';
 
 type Tx = NodePgDatabase<typeof schema>;
 
-/**
- * Record that something happened. Call it inside the transaction that made the
- * change: the notifications are saved with it, and email and live delivery
- * follow from the queue. A key used before records nothing.
- */
+/** Call inside the transaction that made the change; a repeated key records nothing. */
 export async function publishEvent(
   tx: Tx,
   values: typeof outboxEvents.$inferInsert,

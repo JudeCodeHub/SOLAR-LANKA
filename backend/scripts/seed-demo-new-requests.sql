@@ -1,11 +1,4 @@
--- Replaces the demo company's requests with three new, untouched ones.
--- Development only. It deletes every request addressed to "XYZ Ceylon works"
--- together with the quotations, installations, site visits and support cases
--- that hang from them, then adds three demo requests.
---
--- Run with:
---   docker exec -i solarlanka-postgres-1 psql -v ON_ERROR_STOP=1 -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-new-requests.sql
+-- DELETES every request of the demo company, then adds three new ones. Development only.
 
 BEGIN;
 

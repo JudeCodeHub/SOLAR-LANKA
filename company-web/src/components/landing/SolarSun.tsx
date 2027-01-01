@@ -5,10 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { sunFragment, sunVertex } from "./sun-shader";
 
-/**
- * The hero's sun, rising from the bottom edge.
- * Fills its parent; `horizon` is the empty block that marks where the sun's top should sit.
- */
+/** The hero's rising sun; `horizon` marks where its top should sit. */
 export function SolarSun({ horizon }: { horizon: string }) {
   const container = useRef<HTMLDivElement>(null);
 

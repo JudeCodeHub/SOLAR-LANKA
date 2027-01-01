@@ -121,7 +121,7 @@ export function QuotationEditor({
     if (json === null) return;
     const timer = setTimeout(() => void save(json), 800);
     return () => clearTimeout(timer);
-    // `save` only reads refs and stable identifiers, so a new draft is the only trigger needed.
+    // `save` reads only refs and stable values, so a new draft is the only trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [json]);
 

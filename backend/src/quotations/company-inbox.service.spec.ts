@@ -20,13 +20,7 @@ import {
 import * as schema from '../db/schema/index.js';
 import { CompanyInboxService, monthlyUsage } from './company-inbox.service.js';
 
-/**
- * Exercises CompanyInboxService against the real dev database (no mocks for
- * drizzle's query builder or its row-locking transactions, since both are
- * central to the service's correctness). Fixture rows use random UUIDs and
- * are deleted in afterAll, so this is safe to run against a shared dev DB
- * without touching seeded/demo data.
- */
+/** Runs against the real development database and removes its own rows afterwards. */
 describe('CompanyInboxService', () => {
   let moduleRef: TestingModule;
   let service: CompanyInboxService;

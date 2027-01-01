@@ -22,12 +22,7 @@ const COMPANY_ROLES: Partial<Record<AssetCategory, string[]>> = {
   [AssetCategory.PROMOTION_IMAGE]: ['company_admin', 'sales'],
 };
 
-/**
- * Authorize upload requests against persisted actors and target records.
- * Ported from the FastAPI backend's `app/services/media_uploads.py`. Only
- * product- and company-owned categories are supported here, matching the
- * original: other parent kinds need their own ownership checks and 403 for now.
- */
+/** Checks who may upload what; only product and company files are supported. */
 export async function authorizeUpload(
   tx: Tx,
   user: AppUser,

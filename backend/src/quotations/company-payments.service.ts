@@ -23,10 +23,7 @@ type Tx = NodePgDatabase<typeof schema>;
 /** What a payment is for. */
 export type Bill = { quotationId: string } | { visitId: string };
 
-/**
- * Records money a company has received for an accepted quotation or a charged
- * repair. Nothing is collected here: the customer pays the company directly.
- */
+/** Records money the company received; nothing is collected here. */
 @Injectable()
 export class CompanyPaymentsService {
   constructor(

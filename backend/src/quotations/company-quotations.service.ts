@@ -56,10 +56,7 @@ export class CompanyQuotationsService {
     @InjectDrizzle() private readonly db: NodePgDatabase<typeof schema>,
   ) {}
 
-  /**
-   * The quotations customers have accepted. A request holds at most one, and
-   * it stays listed after the request is closed.
-   */
+  /** Accepted quotations, which stay listed after their request is closed. */
   async companyQuotationsList(companyId: string, pagination: PaginationParams) {
     const scope = and(
       eq(requestDeliveries.companyId, companyId),
@@ -228,8 +225,7 @@ export class CompanyQuotationsService {
           'The customer has already accepted a quotation.',
         );
       }
-      // An issued offer may be replaced while open, after it expires or after
-      // it is withdrawn. A draft discarded before issue starts empty again.
+      // An issued offer can be replaced while open, expired or withdrawn.
       const eligible = lastIssued
         ? ['sent', 'expired', 'withdrawn'].includes(lastIssued.status)
         : latest.status === 'withdrawn';
@@ -371,10 +367,7 @@ export class CompanyQuotationsService {
     });
   }
 
-  /**
-   * Removes a new price that was opened but not used, so the issued price is
-   * current again. Only ever deletes a draft that follows another revision.
-   */
+  /** Removes an unused new price, so the issued one is current again. */
   async discardQuotationDraft(
     companyId: string,
     deliveryId: string,

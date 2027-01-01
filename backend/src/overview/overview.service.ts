@@ -101,10 +101,7 @@ function districtsOf(enquiries: Enquiry[]) {
     .sort((a, b) => b.enquiries - a.enquiries || a.name.localeCompare(b.name));
 }
 
-/**
- * Everything the office needs to see first. The figures are worked out by the
- * same services as each section, so the two can never disagree.
- */
+/** Uses the same services as each section, so the figures always agree. */
 @Injectable()
 export class OverviewService {
   constructor(

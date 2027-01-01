@@ -12,10 +12,7 @@ import type { VerifiedIdentity } from './verified-identity.js';
 
 export type AppUser = typeof appUsers.$inferSelect;
 
-/**
- * Idempotent local user provisioning from server-verified identity, ported
- * from the FastAPI backend's `app/services/users.py::provision_user`.
- */
+/** Creates the local user once, from an identity the server has verified. */
 @Injectable()
 export class UsersService {
   constructor(

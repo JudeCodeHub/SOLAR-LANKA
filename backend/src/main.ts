@@ -17,8 +17,7 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Better Auth reads the raw request body itself, so it must be mounted
-  // before any JSON body parser consumes the stream.
+  // Better Auth reads the raw body, so it is mounted before any JSON parser.
   const auth = app.get(BETTER_AUTH);
   app.use('/api/auth', toNodeHandler(auth));
 

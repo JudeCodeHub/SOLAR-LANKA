@@ -179,10 +179,7 @@ async function saveSpecs(
 /** An address without the version the image service appends to it. */
 const bare = (url: string) => url.split('?')[0];
 
-/**
- * The address lists are what the company chose to show, so an upload that is no
- * longer listed is dropped too; otherwise it would still reach customers.
- */
+/** Drops uploads that are no longer listed, so customers never see them. */
 async function dropUnlisted(
   tx: Tx,
   productId: string,
@@ -315,10 +312,7 @@ export class CompanyProductsService {
     });
   }
 
-  /**
-   * Removes a product for good. The database refuses while anything else, such
-   * as a quotation or a support case, still refers to it.
-   */
+  /** Deletes a product for good; the database refuses while anything still refers to it. */
   async deleteProduct(companyId: string, productId: string) {
     try {
       await this.db.transaction(async (tx) => {

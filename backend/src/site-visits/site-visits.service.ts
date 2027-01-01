@@ -169,11 +169,7 @@ export class SiteVisitsService {
     );
   }
 
-  /**
-   * Refuse if anyone going is already booked. The lock makes two bookings for
-   * one company take turns, since helpers are not covered by the database rule.
-   * One house cannot receive two visits at once either.
-   */
+  /** The lock stops two bookings from giving one person or house two visits at once. */
   private async ensureFree(
     tx: Tx,
     companyId: string,
@@ -423,10 +419,7 @@ export class SiteVisitsService {
     return this.list(this.db, installationId, true);
   }
 
-  /**
-   * The dispatch calendar: every booked visit, with the visits finished between
-   * two moments.
-   */
+  /** Every booked visit, plus the visits finished between two moments. */
   async calendar(companyId: string, { from, to }: CalendarQuery) {
     const rows = await this.db
       .select({

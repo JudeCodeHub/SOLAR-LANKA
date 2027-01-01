@@ -12,10 +12,7 @@ import type { Tx } from '../installations/installation-scope.js';
 import { jobFacts } from './job-facts.js';
 import { postMessage } from './post-message.js';
 
-/**
- * The messages the system sends by itself. Each is written in the same
- * transaction as the change it reports, so neither can happen without the other.
- */
+/** Automatic messages, written in the same transaction as the change they report. */
 
 const ZONE = 'Asia/Colombo';
 

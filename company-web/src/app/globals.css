@@ -202,11 +202,7 @@ html:has([data-page-no-scrollbar])::-webkit-scrollbar {
   }
 }
 
-/*
-  From Uiverse.io by CristianMontoya98 - https://uiverse.io/CristianMontoya98/nasty-fish-9
-  MIT License, Copyright (c) CristianMontoya98 (Cristian Montoya)
-  Adapted: orange/white swap instead of black/white, larger radius instead of pill.
-*/
+/* From Uiverse.io by CristianMontoya98, MIT License, Copyright (c) Cristian Montoya, adapted: https://uiverse.io/CristianMontoya98/nasty-fish-9 */
 .check-status-btn {
   position: relative;
   z-index: 1;

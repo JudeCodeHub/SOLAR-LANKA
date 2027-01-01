@@ -314,10 +314,7 @@ async function planFor(
   };
 }
 
-/**
- * Save the notifications for an event. Safe to repeat: each person has at most
- * one per event. A kind someone hides on screen is kept, but shown in no app.
- */
+/** Saves one notification per person per event; muted kinds are kept but not shown. */
 export async function saveNotifications(tx: Tx, event: Event) {
   const plan = await planFor(tx, event);
   for (const target of plan.targets) {
@@ -346,12 +343,7 @@ export async function saveNotifications(tx: Tx, event: Event) {
   return plan;
 }
 
-/**
- * Deliver one event: build an export, or send its notifications to open apps
- * and by email. Safe to repeat.
- * Ported from the FastAPI backend's `app/services/workflow_notifications.py`.
- * Returns false for a replay; marks the row failed and rethrows on error, for the caller to retry.
- */
+/** Delivers one event and is safe to repeat; throws on failure so the queue retries. */
 export async function processWorkflowEvent(
   db: Tx,
   eventKey: string,

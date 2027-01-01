@@ -1,9 +1,4 @@
--- Four sample technicians for "XYZ Ceylon works", placed on Chaminda
--- Rathnayake's installation with Nimal Perera. They have no
--- password, so they cannot sign in. Safe to run again.
---
---   docker exec -i solarlanka-postgres-1 psql -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-technicians.sql
+-- Four sample technicians who cannot sign in, for the demo company. Development only.
 BEGIN;
 
 CREATE TEMP TABLE crew (n int, name text, email text) ON COMMIT DROP;

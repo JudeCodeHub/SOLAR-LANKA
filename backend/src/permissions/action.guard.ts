@@ -12,11 +12,7 @@ import { requiredScopes } from './permissions.js';
 import type { Action, Scope } from './permissions.js';
 import { REQUIRE_ACTION_KEY } from './require-action.decorator.js';
 
-/**
- * Checks that the current user's role (set by `RequireLocalUserGuard`, which
- * must run first) is granted the given scope for the given action. Used for
- * actions scoped to the user themselves (e.g. `Scope.OWNER`), not a company.
- */
+/** Checks actions on the user's own records. Runs after `RequireLocalUserGuard`. */
 @Injectable()
 export class ActionGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}

@@ -1,12 +1,4 @@
--- Seeds one installation that is part of the way through, for the demo company
--- "XYZ Ceylon works": three steps completed and equipment delivery in progress.
--- The completed steps carry no proof files, which would need real uploads.
---
--- Idempotent: every id is fixed, inserts use ON CONFLICT DO NOTHING.
---
--- Run with:
---   docker exec -i solarlanka-postgres-1 psql -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-installation-in-progress.sql
+-- A sample installation part of the way through, for the demo company. Development only.
 
 BEGIN;
 

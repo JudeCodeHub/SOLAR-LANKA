@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
-# Dummy proof from a technician: three photographs waiting for review on the
-# equipment delivery step of Chaminda Rathnayake's installation. Run
-# seed-demo-operations.sql first. Safe to run again: it replaces
-# the earlier dummy submission only while that one has not been approved.
-#
-#   bash backend/scripts/seed-demo-submission.sh
+# Sample technician photographs waiting for review. Run seed-demo-operations.sql first.
 set -euo pipefail
 backend="$(cd "$(dirname "$0")/.." && pwd)"
 store="$backend/storage/private"
 db="${DB_NAME:-solarlanka_dev}"
 
 mkdir -p "$store" && chmod 700 "$store"
-# Uses the first three pictures in docs/delivery-examples when there are three,
-# otherwise the product drawings. Fixed file names, matching the rows below.
+# Uses the pictures in docs/delivery-examples when there are three, otherwise the product drawings.
 shopt -s nullglob nocaseglob
 images=("$backend"/../docs/delivery-examples/*.{jpg,jpeg,png,webp})
 if ((${#images[@]} < 3)); then

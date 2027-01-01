@@ -185,10 +185,7 @@ function HouseDrawing() {
   );
 }
 
-/**
- * The left-side drawing for sign-in (a light bulb with a sun filament that
- * switches on) and sign-up (a house whose roof panels fill in one by one).
- */
+/** Sign-in draws a light bulb switching on; sign-up draws roof panels filling in. */
 export function AuthIllustration({ mode }: { mode: "sign-in" | "sign-up" }) {
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-6" data-auth-illustration>

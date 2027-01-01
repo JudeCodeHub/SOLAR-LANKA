@@ -10,10 +10,7 @@ export interface PublicMedia {
   url: string;
 }
 
-/**
- * Read-only verified public media for approved public records.
- * Ported from the FastAPI backend's `app/services/public_media.py`.
- */
+/** Read-only access to the public media of approved records. */
 export async function publicMediaFor(
   db: NodePgDatabase<typeof schema>,
   params: {
