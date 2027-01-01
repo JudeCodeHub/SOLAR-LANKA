@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MAX_AMOUNT, WebAddress } from '../common/limits.js';
 import { Decimal } from '../estimator/decimal.js';
 import {
   PanelEditSchema,
@@ -15,6 +16,7 @@ const Currency = z
 const Price = z.coerce
   .number()
   .gte(0)
+  .lte(MAX_AMOUNT)
   .nullable()
   .optional()
   .transform((value) =>
@@ -29,9 +31,9 @@ export const ProductCreateSchema = z
     kind: z.enum(['panel', 'inverter']),
     brand: Name,
     model: Name,
-    imageUrls: z.array(z.string()).nullable().optional(),
-    datasheetUrls: z.array(z.string()).nullable().optional(),
-    sourceUrl: z.string().trim().max(2000).nullable().optional(),
+    imageUrls: z.array(WebAddress).nullable().optional(),
+    datasheetUrls: z.array(WebAddress).nullable().optional(),
+    sourceUrl: WebAddress.pipe(z.string().max(2000)).nullable().optional(),
     indicativePrice: Price,
     currency: Currency,
     isDemoPrice: z.boolean().default(false),
@@ -87,9 +89,9 @@ export const ProductListingUpdateSchema = z
   .object({
     brand: Name.optional(),
     model: Name.optional(),
-    imageUrls: z.array(z.string()).nullable().optional(),
-    datasheetUrls: z.array(z.string()).nullable().optional(),
-    sourceUrl: z.string().trim().max(2000).nullable().optional(),
+    imageUrls: z.array(WebAddress).nullable().optional(),
+    datasheetUrls: z.array(WebAddress).nullable().optional(),
+    sourceUrl: WebAddress.pipe(z.string().max(2000)).nullable().optional(),
     indicativePrice: Price,
     currency: Currency,
     isDemoPrice: z.boolean().optional(),

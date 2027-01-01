@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Logo } from "@/components/brand/logo";
+import { LoadError } from "@/components/dashboard/LoadError";
+import { ApiError } from "@/lib/api/client";
 import { readCompany, readCurrentUser, type Company } from "@/lib/api/companies";
-import { getAuthToken } from "@/lib/auth-client";
+import { getAuthToken, setAuthToken } from "@/lib/auth-client";
 
 const STATUS_COPY: Record<
   Company["publicationStatus"],
@@ -44,6 +46,8 @@ export default function DashboardPage() {
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,11 +73,19 @@ export default function DashboardPage() {
       setCompanyId(membership.companyId);
       setLoading(false);
     }
-    void load();
+    load().catch((error) => {
+      if (cancelled) return;
+      if (error instanceof ApiError && error.status === 401) {
+        setAuthToken(null);
+        router.replace("/sign-in");
+      } else {
+        setFailed(true);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, attempt]);
 
   // Keeps checking while under review, so the decision appears without a refresh.
   useEffect(() => {
@@ -82,7 +94,8 @@ export default function DashboardPage() {
     if (!token) return;
 
     const id = setInterval(() => {
-      void readCompany(companyId, token).then(setCompany);
+      // The next check tries again.
+      void readCompany(companyId, token).then(setCompany).catch(() => undefined);
     }, POLL_INTERVAL_MS);
     return () => clearInterval(id);
   }, [companyId, company?.publicationStatus]);
@@ -110,7 +123,14 @@ export default function DashboardPage() {
         </Link>
       </header>
       <main className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-6">
-        {loading || !copy || !Icon ? (
+        {failed ? (
+          <LoadError
+            onRetry={() => {
+              setFailed(false);
+              setAttempt((count) => count + 1);
+            }}
+          />
+        ) : loading || !copy || !Icon ? (
           <p className="text-sm text-gray-500">Loading...</p>
         ) : (
           <div className="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-amber-200 bg-white/90 shadow-sm lg:grid-cols-2 lg:min-h-[32rem]">

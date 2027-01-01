@@ -65,9 +65,10 @@ export function ProductTable({
     : products;
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-      <table className="w-full min-w-[52rem] text-sm">
-        <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500">
+    <div className="rounded-xl border border-gray-200 bg-white shadow-sm lg:overflow-x-auto">
+      {/* Below large screens each product is a short block instead of a table row. */}
+      <table className="w-full text-sm max-lg:block lg:min-w-[52rem]">
+        <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 max-lg:hidden">
           <tr>
             {COLUMNS.map(({ key, label, width }) => (
               <th
@@ -91,14 +92,14 @@ export function ProductTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-gray-100 max-lg:block">
           {rows.map((product) => {
             const photos = photosOf(product);
             const status = statusOf(product);
             const name = `${product.brand} ${product.model}`;
             return (
-              <tr key={product.id} className="hover:bg-orange-50/40">
-                <td className="px-4 py-3">
+              <tr key={product.id} className="hover:bg-orange-50/40 max-lg:grid max-lg:grid-cols-[auto_auto_minmax(0,1fr)] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-2 max-lg:p-4">
+                <td className="px-4 py-3 max-lg:col-span-2 max-lg:p-0">
                   <div className="flex items-center gap-3">
                     <div className="shrink-0">
                       <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-gray-200 bg-[#f3eee7]">
@@ -116,16 +117,16 @@ export function ProductTable({
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-gray-700">{KIND[product.kind]}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-gray-900 tabular-nums">{rating(product)?.text ?? "—"}</td>
-                <td className="px-4 py-3 font-semibold whitespace-nowrap text-gray-900 tabular-nums">
+                <td className="px-4 py-3 whitespace-nowrap text-gray-700 max-lg:p-0">{KIND[product.kind]}</td>
+                <td className="px-4 py-3 whitespace-nowrap text-gray-900 tabular-nums max-lg:p-0">{rating(product)?.text ?? "—"}</td>
+                <td className="px-4 py-3 font-semibold whitespace-nowrap text-gray-900 tabular-nums max-lg:col-start-3 max-lg:row-start-1 max-lg:justify-self-end max-lg:p-0">
                   {product.indicativePrice ? Number(product.indicativePrice).toLocaleString("en-US") : "—"}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 max-lg:justify-self-end max-lg:p-0">
                   <span className={`text-xs font-semibold whitespace-nowrap ${status.tone}`}>{status.label}</span>
                 </td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-start gap-1">
+                <td className="px-4 py-3 max-lg:col-span-3 max-lg:p-0">
+                  <div className="flex justify-start gap-1 max-lg:justify-end">
                     {!product.isArchived && (
                       <>
                         <Link href={`/dashboard/products/${product.id}/edit`} aria-label={`Edit ${name}`} className={action}>

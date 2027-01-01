@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MAX_AMOUNT } from '../common/limits.js';
 import { Decimal } from '../estimator/decimal.js';
 import { roundLkr } from './quotation-terms.js';
 
@@ -17,7 +18,9 @@ const DraftLineInputSchema = z
       .number()
       .gt(0)
       .transform((value) => new Decimal(value)),
-    unitPrice: MoneyAmount.refine((value) => value.gte(0)),
+    unitPrice: MoneyAmount.refine(
+      (value) => value.gte(0) && value.lte(MAX_AMOUNT),
+    ),
   })
   .strict()
   .refine((line) => (line.kind === 'equipment') === (line.productId !== null), {

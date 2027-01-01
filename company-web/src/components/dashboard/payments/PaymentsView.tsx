@@ -126,9 +126,10 @@ export function PaymentsView() {
           <StatusFilter value={filter} onChange={setFilter} />
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
+        <div className="md:overflow-x-auto">
+          {/* On phones each customer is a short block instead of a table row. */}
+          <table className="w-full text-sm max-md:block">
+            <thead className="max-md:hidden">
               <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
                 <th scope="col" className="w-14 py-2 pl-5 font-medium">No.</th>
                 <th scope="col" className="px-3 py-2 font-medium">Customer</th>
@@ -138,12 +139,12 @@ export function PaymentsView() {
                 <th scope="col" className="w-52 px-5 py-2 font-medium">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {visible.map((row, index) => (
                 // The whole row is clickable; the name is the button for keyboard users.
-                <tr key={row.customerId} onClick={() => setSelectedId(row.customerId)} className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-orange-50/60">
-                  <td className="py-2.5 pl-5 tabular-nums text-gray-500">{index + 1}</td>
-                  <td className="px-3 py-2.5">
+                <tr key={row.customerId} onClick={() => setSelectedId(row.customerId)} className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-orange-50/60 max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-2 max-md:p-4">
+                  <td className="py-2.5 pl-5 tabular-nums text-gray-500 max-md:hidden">{index + 1}</td>
+                  <td className="px-3 py-2.5 max-md:-order-1 max-md:col-span-2 max-md:p-0">
                     <button type="button" className="flex items-center gap-3 text-left">
                       <CustomerAvatar name={row.name} image={row.image} />
                       <span>
@@ -152,10 +153,10 @@ export function PaymentsView() {
                       </span>
                     </button>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-gray-900">{formatLkr(row.total)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(row.received)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-gray-600">{formatLkr(row.due)}</td>
-                  <td className="px-5 py-2.5">
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-gray-900 max-md:p-0 max-md:text-left max-md:before:block max-md:before:text-xs max-md:before:font-normal max-md:before:text-gray-500 max-md:before:content-['Total']">{formatLkr(row.total)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-gray-600 max-md:p-0 max-md:text-left max-md:before:block max-md:before:text-xs max-md:before:text-gray-500 max-md:before:content-['Received']">{formatLkr(row.received)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-gray-600 max-md:p-0 max-md:before:block max-md:before:text-xs max-md:before:text-gray-500 max-md:before:content-['Due']">{formatLkr(row.due)}</td>
+                  <td className="px-5 py-2.5 max-md:-order-1 max-md:justify-self-end max-md:p-0">
                     <span className={`inline-block whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[row.status]}`}>
                       {STATUS_LABEL[row.status]}
                       {/* Loose comparison: also hidden when an older server sends no value at all. */}
@@ -165,8 +166,8 @@ export function PaymentsView() {
                 </tr>
               ))}
               {visible.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-gray-500">
+                <tr className="max-md:block">
+                  <td colSpan={6} className="px-5 py-10 text-center text-gray-500 max-md:block">
                     {filter === "outstanding" && !needle ? "No outstanding payments" : "No matching records"}
                   </td>
                 </tr>

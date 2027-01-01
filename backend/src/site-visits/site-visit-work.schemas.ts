@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MAX_AMOUNT } from '../common/limits.js';
+
 /** Ported from the FastAPI backend's `app/api/schemas/site_visit_work.py`. */
 export const CompleteBodySchema = z
   .object({
@@ -13,7 +15,7 @@ export type CompleteBody = z.infer<typeof CompleteBodySchema>;
 
 /** Only the office sets what a repair is charged. */
 export const CompanyCompleteBodySchema = CompleteBodySchema.extend({
-  charge: z.number().min(1).max(1e12).multipleOf(0.01).nullable().default(null),
+  charge: z.number().min(1).max(MAX_AMOUNT).multipleOf(0.01).nullable().default(null),
 });
 export type CompanyCompleteBody = z.infer<typeof CompanyCompleteBodySchema>;
 
