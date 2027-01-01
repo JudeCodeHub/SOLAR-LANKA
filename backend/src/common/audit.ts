@@ -18,8 +18,6 @@ export enum AuditAction {
   COMPANY_REJECTED = 'company.rejected',
   USER_SUSPENDED = 'user.suspended',
   USER_RESTORED = 'user.restored',
-  INSTALLATION_TECHNICIAN_ASSIGNED = 'installation.technician_assigned',
-  INSTALLATION_TECHNICIAN_UNASSIGNED = 'installation.technician_unassigned',
 }
 
 /** Joins the caller's transaction; never commits independently. */
