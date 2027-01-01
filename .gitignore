@@ -4,9 +4,9 @@
 
 # Local agent skills and workspace configuration
 /agent-skills/
-/.agents/
-/.codex/
-/.claude/
+.agents/
+.codex/
+.claude/
 
 # Environment secrets (commit only dummy-value templates)
 .env
@@ -122,8 +122,7 @@ temp/
 Thumbs.db
 Desktop.ini
 
-# Keep source, migrations, public assets, and reproducible lockfiles tracked.
-# Do not ignore uv.lock, pnpm-lock.yaml, Alembic migrations, or .gitignore.
+# Keep source, migrations, public assets and lockfiles tracked.
 
 # Browser test output and throwaway keys
 /frontend/e2e/.tmp/
@@ -132,6 +131,7 @@ Desktop.ini
 /frontend/playwright-report/
 /old
 CLAUDE.md
+AGENTS.md
 
 # Documents, their sample pictures, and all Markdown stay on this machine
 /docs/
