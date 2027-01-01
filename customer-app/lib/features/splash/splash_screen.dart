@@ -1,11 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/router.dart';
 import '../../core/theme.dart';
 import 'loading_mark.dart';
 
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Long enough for the logo ring to finish drawing once.
+    _timer = Timer(const Duration(milliseconds: 1800), () {
+      context.go(Routes.welcome);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
