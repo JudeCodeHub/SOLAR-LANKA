@@ -17,5 +17,6 @@ import { InstallationsService } from './installations.service.js';
     TechnicianSubmissionsController,
   ],
   providers: [InstallationsService, InstallationSubmissionsService],
+  exports: [InstallationsService],
 })
 export class InstallationsModule {}

@@ -302,3 +302,11 @@ html:has([data-hero]) :focus-visible {
     scroll-behavior: auto;
   }
 }
+
+/* The sun on the overview banner comes up once. */
+@keyframes overview-sunrise {
+  from {
+    transform: translateY(28%);
+    opacity: 0;
+  }
+}

@@ -18,5 +18,6 @@ import { VisitRemindersService } from './visit-reminders.service.js';
     MyMessagesController,
   ],
   providers: [SavedRepliesService, MessagesService, VisitRemindersService],
+  exports: [MessagesService],
 })
 export class MessagesModule {}

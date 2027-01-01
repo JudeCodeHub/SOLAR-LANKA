@@ -30,5 +30,10 @@ import { RepairChargesService } from './repair-charges.service.js';
     CustomerQuotationsService,
     RepairChargesService,
   ],
+  exports: [
+    CompanyInboxService,
+    CompanyQuotationsService,
+    RepairChargesService,
+  ],
 })
 export class QuotationsModule {}

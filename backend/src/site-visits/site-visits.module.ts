@@ -26,5 +26,6 @@ import { TechnicianLeaveController } from './technician-leave.controller.js';
     TechnicianLeaveController,
   ],
   providers: [SiteVisitsService, SiteVisitWorkService],
+  exports: [SiteVisitsService],
 })
 export class SiteVisitsModule {}
