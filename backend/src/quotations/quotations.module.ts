@@ -11,6 +11,8 @@ import { CompanyQuotationsListController } from './company-quotations-list.contr
 import { CompanyQuotationsService } from './company-quotations.service.js';
 import { CustomerQuotationsController } from './customer-quotations.controller.js';
 import { CustomerQuotationsService } from './customer-quotations.service.js';
+import { QuotationDefaultsController } from './quotation-defaults.controller.js';
+import { QuotationDefaultsService } from './quotation-defaults.service.js';
 import { RepairChargesController } from './repair-charges.controller.js';
 import { RepairChargesService } from './repair-charges.service.js';
 
@@ -21,6 +23,7 @@ import { RepairChargesService } from './repair-charges.service.js';
     CompanyQuotationsController,
     CompanyQuotationsListController,
     CustomerQuotationsController,
+    QuotationDefaultsController,
     RepairChargesController,
   ],
   providers: [
@@ -28,6 +31,7 @@ import { RepairChargesService } from './repair-charges.service.js';
     CompanyPaymentsService,
     CompanyQuotationsService,
     CustomerQuotationsService,
+    QuotationDefaultsService,
     RepairChargesService,
   ],
   exports: [

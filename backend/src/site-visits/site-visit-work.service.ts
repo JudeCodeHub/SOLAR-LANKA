@@ -27,6 +27,7 @@ import { imageType } from '../installations/installations.service.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
 import type { CompleteBody, NoteBody } from './site-visit-work.schemas.js';
+import { officeEvent } from '../notifications/office-events.js';
 
 const EVIDENCE_CATEGORY = AssetCategory.INSTALLATION_EVIDENCE;
 const MAX_EVIDENCE = 10;
@@ -369,6 +370,18 @@ export class SiteVisitWorkService {
     return this.db.transaction(async (tx) => {
       const visit = await this.lockedMyVisit(tx, userId, visitId);
       await this.complete(tx, visit, userId, body);
+      // Only a technician's report is news to the office.
+      const { companyId } = await this.installationFacts(
+        tx,
+        visit.installationId,
+      );
+      await officeEvent(tx, {
+        type: 'site_visit.completed',
+        companyId,
+        aggregateId: visit.id,
+        actorId: userId,
+        key: visit.id,
+      });
       const [updated] = await tx
         .select()
         .from(siteVisits)

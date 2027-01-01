@@ -6,16 +6,28 @@ import * as schema from '../db/schema/index.js';
 
 type Tx = NodePgDatabase<typeof schema>;
 
-/** Anyone without a saved row has everything on. Ported from the FastAPI backend's `app/services/notification_preferences.py`. */
+/** Anyone without a saved row has everything on but new-message emails. Ported from the FastAPI backend's `app/services/notification_preferences.py`. */
 export async function preferencesFor(
   tx: Tx,
   userId: string,
-): Promise<{ remindersEnabled: boolean; emailEnabled: boolean }> {
+): Promise<{
+  remindersEnabled: boolean;
+  emailEnabled: boolean;
+  mutedKinds: string[];
+}> {
   const [row] = await tx
     .select()
     .from(notificationPreferences)
     .where(eq(notificationPreferences.userId, userId));
   return row
-    ? { remindersEnabled: row.remindersEnabled, emailEnabled: row.emailEnabled }
-    : { remindersEnabled: true, emailEnabled: true };
+    ? {
+        remindersEnabled: row.remindersEnabled,
+        emailEnabled: row.emailEnabled,
+        mutedKinds: row.mutedKinds,
+      }
+    : {
+        remindersEnabled: true,
+        emailEnabled: true,
+        mutedKinds: ['message.received'],
+      };
 }

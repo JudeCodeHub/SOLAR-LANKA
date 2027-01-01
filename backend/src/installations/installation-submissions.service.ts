@@ -5,6 +5,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { officeEvent } from '../notifications/office-events.js';
 import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import { ValidationException } from '../common/errors/validation.exception.js';
 import { AssetCategory, Visibility } from '../common/media-policy.js';
@@ -60,7 +61,7 @@ export class InstallationSubmissionsService {
   /** Someone who goes to this job and still works for the company. */
   private async assertOnJob(tx: Tx, installationId: string, userId: string) {
     const [row] = await tx
-      .select({ id: installationAssignments.id })
+      .select({ companyId: requestDeliveries.companyId })
       .from(installations)
       .innerJoin(
         installationAssignments,
@@ -91,6 +92,7 @@ export class InstallationSubmissionsService {
       .for('update', { of: installations });
     // An unassigned job and a job that does not exist look the same.
     if (!row) throw new NotFoundException();
+    return row.companyId;
   }
 
   /** Only the lead of a visit for this step sends photographs, from its day. */
@@ -153,7 +155,7 @@ export class InstallationSubmissionsService {
     const saved: string[] = [];
     try {
       return await this.db.transaction(async (tx) => {
-        await this.assertOnJob(tx, installationId, userId);
+        const companyId = await this.assertOnJob(tx, installationId, userId);
         requireActive(await installationForScope(tx, installationId, {}));
         const current = await this.step(tx, installationId, milestoneId);
         await this.assertLead(tx, installationId, current.kind, userId);
@@ -204,6 +206,13 @@ export class InstallationSubmissionsService {
           submittedBy: userId,
           note,
           assetIds,
+        });
+        await officeEvent(tx, {
+          type: 'installation.submitted',
+          companyId,
+          aggregateId: installationId,
+          actorId: userId,
+          key: id,
         });
         return { id, status: 'waiting' };
       });

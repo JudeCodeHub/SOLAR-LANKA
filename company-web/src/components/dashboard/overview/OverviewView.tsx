@@ -22,7 +22,7 @@ import { isProfileComplete, tasksOf } from "./tasks";
 /** Shown until the first enquiry arrives, in place of a page of zeros. */
 function FirstSteps({ company }: { company: Company }) {
   const steps = [
-    { label: "Complete company profile", href: "/dashboard/profile", Icon: Building2, done: isProfileComplete(company) },
+    { label: "Complete company profile", href: "/dashboard/settings", Icon: Building2, done: isProfileComplete(company) },
     { label: "Add products", href: "/dashboard/products", Icon: Package, done: false },
     { label: "Invite technicians", href: "/dashboard/team", Icon: Users, done: false },
   ];

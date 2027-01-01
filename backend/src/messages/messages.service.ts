@@ -7,6 +7,7 @@ import { BusinessConflict } from '../common/errors/business-conflict.exception.j
 import { AssetCategory } from '../common/media-policy.js';
 import type { LocalPrivateStorage } from '../common/private-storage.js';
 import * as schema from '../db/schema/index.js';
+import { officeEvent } from '../notifications/office-events.js';
 import {
   appUsers,
   companyMemberships,
@@ -288,6 +289,17 @@ export class MessagesService {
         fileType: file?.mimeType ?? null,
         fileName: file?.name.slice(0, 200) ?? null,
       });
+      if (sender === 'person') {
+        const { id } = await conversationFor(this.db, who);
+        // One email an hour for each chat, however many messages arrive.
+        await officeEvent(this.db, {
+          type: 'message.received',
+          companyId: who.companyId,
+          aggregateId: id,
+          actorId: senderId,
+          key: `${id}:${new Date().toISOString().slice(0, 13)}`,
+        });
+      }
     } catch (error) {
       if (fileId) storage.delete(fileId);
       throw error;

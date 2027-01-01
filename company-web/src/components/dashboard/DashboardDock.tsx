@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Inbox, LayoutGrid, LogOut, Megaphone, MessageSquare, Package, Users, Wrench, Wallet } from "lucide-react";
+import { CalendarClock, FileText, LayoutGrid, LogOut, Megaphone, MessageSquare, Package, Users, Wrench, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -86,25 +86,11 @@ export function DashboardDock() {
       onClick: () => router.push("/dashboard/overview"),
     },
     {
-      id: "requests",
-      label: "Requests",
-      icon: Inbox,
-      href: "/dashboard/requests",
-      onClick: () => router.push("/dashboard/requests"),
-    },
-    {
-      id: "messages",
-      label: "Messages",
-      icon: MessageSquare,
-      href: "/dashboard/messages",
-      onClick: () => router.push("/dashboard/messages"),
-    },
-    {
-      id: "payments",
-      label: "Payments",
-      icon: Wallet,
-      href: "/dashboard/payments",
-      onClick: () => router.push("/dashboard/payments"),
+      id: "products",
+      label: "Products",
+      icon: Package,
+      href: "/dashboard/products",
+      onClick: () => router.push("/dashboard/products"),
     },
     {
       id: "promotions",
@@ -114,11 +100,25 @@ export function DashboardDock() {
       onClick: () => router.push("/dashboard/promotions"),
     },
     {
-      id: "products",
-      label: "Products",
-      icon: Package,
-      href: "/dashboard/products",
-      onClick: () => router.push("/dashboard/products"),
+      id: "requests",
+      label: "Requests",
+      icon: FileText,
+      href: "/dashboard/requests",
+      onClick: () => router.push("/dashboard/requests"),
+    },
+    {
+      id: "messages",
+      label: "Inbox",
+      icon: MessageSquare,
+      href: "/dashboard/messages",
+      onClick: () => router.push("/dashboard/messages"),
+    },
+    {
+      id: "site-visits",
+      label: "Site visits",
+      icon: CalendarClock,
+      href: "/dashboard/site-visits",
+      onClick: () => router.push("/dashboard/site-visits"),
     },
     {
       id: "installations",
@@ -128,11 +128,11 @@ export function DashboardDock() {
       onClick: () => router.push("/dashboard/installations"),
     },
     {
-      id: "site-visits",
-      label: "Site visits",
-      icon: CalendarClock,
-      href: "/dashboard/site-visits",
-      onClick: () => router.push("/dashboard/site-visits"),
+      id: "payments",
+      label: "Payments",
+      icon: Wallet,
+      href: "/dashboard/payments",
+      onClick: () => router.push("/dashboard/payments"),
     },
     {
       id: "team",

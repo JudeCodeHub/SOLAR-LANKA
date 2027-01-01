@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { LocalPrivateStorage } from '../common/private-storage.js';
@@ -21,6 +21,8 @@ import {
 import * as schema from '../db/schema/index.js';
 import type { Mailer } from '../mail/email-delivery.js';
 import { emailOnce } from '../mail/email-delivery.js';
+import { OFFICE_EVENTS } from '../notifications/office-events.js';
+import type { OfficeEvent } from '../notifications/office-events.js';
 import { buildExport, EXPORT_EVENT } from './quotation-export.service.js';
 
 type Tx = NodePgDatabase<typeof schema>;
@@ -70,6 +72,24 @@ async function activeUserIds(tx: Tx, userIds: string[]): Promise<string[]> {
   return ids.filter((id) => live.has(id));
 }
 
+/** The people who run the office. Technicians use their own app. */
+async function officeStaff(tx: Tx, companyId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: appUsers.id })
+    .from(appUsers)
+    .innerJoin(companyMemberships, eq(companyMemberships.userId, appUsers.id))
+    .where(
+      and(
+        eq(companyMemberships.companyId, companyId),
+        eq(companyMemberships.status, 'active'),
+        ne(companyMemberships.role, 'technician'),
+        eq(appUsers.isSuspended, false),
+        eq(appUsers.providerState, 'active'),
+      ),
+    );
+  return rows.map((row) => row.id);
+}
+
 async function recipients(
   tx: Tx,
   event: typeof outboxEvents.$inferSelect,
@@ -109,21 +129,9 @@ async function recipients(
   if (event.eventType !== 'quotation.accepted') {
     throw new Error('Unsupported outbox event type');
   }
-  const staff = await tx
-    .select({ id: appUsers.id })
-    .from(appUsers)
-    .innerJoin(companyMemberships, eq(companyMemberships.userId, appUsers.id))
-    .where(
-      and(
-        eq(companyMemberships.companyId, companyId),
-        eq(companyMemberships.status, 'active'),
-        eq(appUsers.isSuspended, false),
-        eq(appUsers.providerState, 'active'),
-      ),
-    );
   const combined = [
     ...(activeCustomer ? [activeCustomer.id] : []),
-    ...staff.map((s) => s.id),
+    ...(await officeStaff(tx, companyId)),
   ];
   return [...new Set(combined)];
 }
@@ -269,6 +277,21 @@ export async function processWorkflowEvent(
           String((event.payload as Record<string, unknown>).exportId),
           options.storage,
         );
+      } else if (event.eventType in OFFICE_EVENTS) {
+        const plan = OFFICE_EVENTS[event.eventType as OfficeEvent];
+        const { companyId, actorId } = event.payload as {
+          companyId: string;
+          actorId: string;
+        };
+        targets = (await officeStaff(tx, companyId))
+          .filter((id) => id !== actorId)
+          .map((recipientId) => ({
+            recipientId,
+            targetKind: plan.target,
+            targetId: event.aggregateId,
+          }));
+        title = plan.title;
+        body = plan.body;
       } else if (event.eventType === QUOTATION_SENT) {
         const plan = await sentPlan(tx, event);
         targets = plan.targets;

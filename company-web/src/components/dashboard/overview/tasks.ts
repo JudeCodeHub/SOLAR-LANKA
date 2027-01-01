@@ -79,6 +79,6 @@ export function tasksOf({ attention }: Overview, company: Company, now: number):
     })),
     ...(isProfileComplete(company)
       ? []
-      : [{ key: "profile", href: "/dashboard/profile", title: "Profile incomplete", name: "Public listing", detail: "", action: "Edit profile", urgency: "new" } satisfies Task]),
+      : [{ key: "profile", href: "/dashboard/settings", title: "Profile incomplete", name: "Public listing", detail: "", action: "Edit profile", urgency: "new" } satisfies Task]),
   ];
 }
