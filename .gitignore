@@ -136,3 +136,6 @@ AGENTS.md
 # Documents, their sample pictures, and all Markdown stay on this machine
 /docs/
 *.md
+
+# Design pictures, their HTML and Python scripts stay on this machine
+/customer-app/design-system/
