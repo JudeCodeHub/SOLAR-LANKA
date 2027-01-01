@@ -85,22 +85,23 @@ export const CompanyCreateSchema = z
     path: ['services'],
   });
 
+/** In an edit, `null` clears an optional text field; leaving it out keeps it. */
 export const CompanyProfileUpdateSchema = z
   .object({
     name: CompanyName.optional(),
     serviceDistricts: z.array(District).max(25).optional(),
     services: z.array(Service).max(5).optional(),
     declaredCredentials: z.array(DeclaredCredentialSchema).max(20).optional(),
-    description: CompanyDescription.optional(),
-    contactEmail: ContactEmail.optional(),
-    contactPhone: ContactPhone.optional(),
-    website: Website.optional(),
-    officeAddress: OfficeAddress.optional(),
+    description: CompanyDescription.nullable().optional(),
+    contactEmail: ContactEmail.nullable().optional(),
+    contactPhone: ContactPhone.nullable().optional(),
+    website: Website.nullable().optional(),
+    officeAddress: OfficeAddress.nullable().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {
     message:
-      'Supply at least one field; null is not allowed. Use [] to clear lists.',
+      'Supply at least one field. Use null to clear a text field and [] to clear a list.',
   })
   .refine(
     (body) =>

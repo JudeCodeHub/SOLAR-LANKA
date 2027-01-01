@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Check, Plus, X } from "lucide-react";
+import { Building2, Check, Lock, Plus, X } from "lucide-react";
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
 
@@ -49,6 +49,8 @@ function CompanyForm({ company, setCompany }: { company: Company; setCompany: (c
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  const approved = company.publicationStatus === "approved";
+
   function patch(update: Partial<RegisterCompanyState>) {
     setSaved(false);
     setValue((prev) => ({ ...prev, ...update }));
@@ -66,14 +68,13 @@ function CompanyForm({ company, setCompany }: { company: Company; setCompany: (c
           name: value.name.trim(),
           serviceDistricts: value.serviceDistricts,
           services: value.services,
-          description: value.description.trim() || undefined,
-          contactEmail: value.contactEmail.trim() || undefined,
-          contactPhone: value.contactPhone.trim() || undefined,
-          website: value.website.trim() || undefined,
-          officeAddress: value.officeAddress.trim() || undefined,
-          declaredCredentials: value.credentials
-            .filter((c) => c.name.trim() && c.issuer.trim())
-            .map((c) => ({ name: c.name.trim(), issuer: c.issuer.trim() })),
+          description: value.description.trim() || null,
+          contactEmail: value.contactEmail.trim() || null,
+          contactPhone: value.contactPhone.trim() || null,
+          website: value.website.trim() || null,
+          officeAddress: value.officeAddress.trim() || null,
+          // Locked once approved, so left out.
+          declaredCredentials: approved ? undefined : value.credentials.filter((c) => c.name.trim() && c.issuer.trim()).map((c) => ({ name: c.name.trim(), issuer: c.issuer.trim() })),
         },
         token,
       );
@@ -125,7 +126,10 @@ function CompanyForm({ company, setCompany }: { company: Company; setCompany: (c
           </div>
           </Row>
           <Row title="Company name" htmlFor="company-name">
-            <input id="company-name" required maxLength={255} value={value.name} onChange={(e) => patch({ name: e.target.value })} className={field} />
+            <div className="relative">
+              <input id="company-name" required maxLength={255} value={value.name} disabled={approved} onChange={(e) => patch({ name: e.target.value })} className={`${field} ${approved ? "pr-9" : ""}`} />
+              {approved && <Lock role="img" aria-label="Locked after approval" className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />}
+            </div>
           </Row>
           <Row title="Description" htmlFor="company-description" top>
             <textarea id="company-description" rows={3} value={value.description} onChange={(e) => patch({ description: e.target.value })} className={`${field} resize-y`} data-no-scrollbar />
@@ -164,22 +168,25 @@ function CompanyForm({ company, setCompany }: { company: Company; setCompany: (c
         </Group>
 
         <Group title="Credentials">
+          {approved && value.credentials.length === 0 && <p className="pt-2 text-sm text-gray-600">No credentials</p>}
           <div className="flex flex-col gap-2 pt-2 sm:max-w-[36.5rem]">
           {value.credentials.map((item, index) => (
             <div key={index} className="flex items-start gap-2">
               <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
-              <input aria-label="Credential" placeholder="Business registration number" value={item.name} onChange={(e) => credential(index, { name: e.target.value })} className={field} />
-              <input aria-label="Issued by" placeholder="Issued by" value={item.issuer} onChange={(e) => credential(index, { issuer: e.target.value })} className={field} />
+              <input aria-label="Credential" placeholder="Business registration number" value={item.name} disabled={approved} onChange={(e) => credential(index, { name: e.target.value })} className={field} />
+              <input aria-label="Issued by" placeholder="Issued by" value={item.issuer} disabled={approved} onChange={(e) => credential(index, { issuer: e.target.value })} className={field} />
               </div>
-              <button type="button" aria-label="Remove credential" onClick={() => patch({ credentials: value.credentials.filter((_, i) => i !== index) })} className={`mt-1 shrink-0 rounded-md p-1.5 text-gray-500 hover:bg-orange-50 hover:text-orange-700 ${focus}`}>
+              {approved ? <Lock role="img" aria-label="Locked after approval" className="mt-2.5 h-4 w-4 shrink-0 text-gray-400" /> : <button type="button" aria-label="Remove credential" onClick={() => patch({ credentials: value.credentials.filter((_, i) => i !== index) })} className={`mt-1 shrink-0 rounded-md p-1.5 text-gray-500 hover:bg-orange-50 hover:text-orange-700 ${focus}`}>
                 <X aria-hidden className="h-4 w-4" />
-              </button>
+              </button>}
             </div>
           ))}
-          <button type="button" onClick={() => patch({ credentials: [...value.credentials, { name: "", issuer: "" }] })} className={`flex w-fit items-center gap-1.5 text-sm font-semibold text-orange-700 hover:underline ${focus}`}>
-            <Plus aria-hidden className="h-4 w-4" />
-            Add credential
-          </button>
+          {!approved && (
+            <button type="button" onClick={() => patch({ credentials: [...value.credentials, { name: "", issuer: "" }] })} className={`flex w-fit items-center gap-1.5 text-sm font-semibold text-orange-700 hover:underline ${focus}`}>
+              <Plus aria-hidden className="h-4 w-4" />
+              Add credential
+            </button>
+          )}
           </div>
         </Group>
 

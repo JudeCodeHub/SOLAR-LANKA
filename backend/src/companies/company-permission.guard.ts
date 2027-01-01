@@ -15,12 +15,7 @@ import { COMPANY_PERMISSION_KEY } from './company-permission.decorator.js';
 
 export type CompanyMembership = typeof companyMemberships.$inferSelect;
 
-/**
- * Ported from the FastAPI backend's `app/api/company_access.py`: resolve the
- * active membership for this request's `:companyId` and the already-verified
- * user (from `RequireLocalUserGuard`, which must run first), then check the
- * action-specific scope.
- */
+/** Checks the signed-in user's membership of `:companyId`. Runs after `RequireLocalUserGuard`. */
 @Injectable()
 export class CompanyPermissionGuard implements CanActivate {
   constructor(

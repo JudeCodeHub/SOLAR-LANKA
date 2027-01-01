@@ -11,10 +11,7 @@ import { authClient } from "@/lib/auth-client";
 const ID = "account-menu";
 const row = "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold";
 
-/**
- * The profile button and its popup: beside the button on a wide screen, up from
- * the bottom on a phone. The browser closes it on Escape or an outside press.
- */
+/** The profile button and popup, which rises from the bottom on a phone. */
 export function AccountMenu() {
   const { company } = useDashboard();
   const { data: session } = authClient.useSession();
@@ -40,7 +37,7 @@ export function AccountMenu() {
         aria-label="Account"
         className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-white text-gray-500 ring-1 ring-amber-200 transition-[box-shadow,scale] hover:ring-2 hover:ring-[var(--brand-orange)] active:scale-95"
       >
-        {logo ? <Image src={logo} alt="" width={36} height={36} className="h-full w-full object-cover" unoptimized /> : <CircleUserRound aria-hidden className="h-5 w-5" />}
+        <CircleUserRound aria-hidden className="h-5 w-5" />
       </button>
       <div
         ref={menu}
