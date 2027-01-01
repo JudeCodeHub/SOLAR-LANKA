@@ -90,11 +90,7 @@ async function ownedPromotion(
   return promotion;
 }
 
-/**
- * Company-owned promotions: a commercial claim like a price, not a
- * verifiable technical fact, so it goes live immediately with no admin
- * review — same self-service model as company product listings.
- */
+/** Promotions go live at once, without admin review, like product listings. */
 @Injectable()
 export class CompanyPromotionsService {
   constructor(

@@ -1,16 +1,4 @@
--- Seeds a pending site-visit request on the demo installation for "XYZ
--- Ceylon works" (installations.id = d00d7a06-0000-4000-8000-000000000003,
--- from seed-demo-installation.sql), so the Site visits page has something
--- real to confirm/propose against.
---
--- Idempotent: fixed ids, ON CONFLICT DO NOTHING.
---
--- Also seeds one active technician membership, since the company only has a
--- company_admin so far and confirming/proposing a visit requires a technician.
---
--- Run with:
---   docker exec -i solarlanka-postgres-1 psql -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-site-visits.sql
+-- A sample site visit request and one technician. Run seed-demo-installation.sql first.
 
 INSERT INTO "user" (id, name, email, email_verified)
 VALUES (

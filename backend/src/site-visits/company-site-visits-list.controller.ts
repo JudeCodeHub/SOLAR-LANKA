@@ -16,10 +16,7 @@ import type {
 } from './site-visits.schemas.js';
 import { SiteVisitsService } from './site-visits.service.js';
 
-/**
- * The company-wide dispatch calendar. Actions on one visit sit under its
- * installation, in CompanySiteVisitsController.
- */
+/** The company-wide visit calendar. */
 @Controller('companies/:companyId/site-visits')
 @UseGuards(RequireLocalUserGuard, CompanyPermissionGuard)
 export class CompanySiteVisitsListController {

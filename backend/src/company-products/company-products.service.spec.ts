@@ -22,12 +22,7 @@ import {
 import * as schema from '../db/schema/index.js';
 import { CompanyProductsService } from './company-products.service.js';
 
-/**
- * Covers the gap this session fixed: the company-products API previously
- * never returned panel/inverter specs after creation (toView() only
- * returned common fields). Also covers the new getOwnProduct() read used by
- * the frontend's edit page.
- */
+/** Product details must include panel and inverter specifications. */
 describe('CompanyProductsService', () => {
   let moduleRef: TestingModule;
   let service: CompanyProductsService;

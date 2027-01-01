@@ -25,11 +25,7 @@ import { CompanyQuotationsService } from './company-quotations.service.js';
 import { PaymentCreateSchema } from './payment.schemas.js';
 import type { PaymentCreate } from './payment.schemas.js';
 
-/**
- * Company-wide accepted quotations and their payments — the Quotations page.
- * Distinct from CompanyQuotationsController, which is scoped under a
- * specific enquiry/delivery and handles the draft/send/revise lifecycle.
- */
+/** All accepted quotations of a company and their payments. */
 @Controller('companies/:companyId/quotations')
 @UseGuards(RequireLocalUserGuard, CompanyPermissionGuard)
 export class CompanyQuotationsListController {

@@ -9,7 +9,7 @@ export const initials = (name: string) =>
 /** The customer's photo, or their initials when the account has none. */
 export function CustomerAvatar({ name, image, size = "h-12 w-12" }: { name: string; image: string | null; size?: string }) {
   if (image) {
-    // Account photos can come from any provider, so they are not routed through next/image.
+    // Photos can come from any provider, so next/image is not used.
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={image} alt="" referrerPolicy="no-referrer" className={`${size} shrink-0 rounded-full object-cover`} />;
   }

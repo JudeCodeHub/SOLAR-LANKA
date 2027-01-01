@@ -1,5 +1,4 @@
--- Demo product listings for "XYZ Ceylon works" (companies.id = f9a44275-314b-4769-8113-c08739b6b951).
--- Idempotent: safe to re-run.
+-- Sample product listings for the demo company. Safe to run again.
 
 INSERT INTO products (id, kind, brand, model, image_urls, datasheet_urls, source_url, created_at, is_archived, owner_company_id, indicative_price, currency, is_demo_price, company_claim)
 VALUES

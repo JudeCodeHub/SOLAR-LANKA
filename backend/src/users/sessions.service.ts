@@ -7,11 +7,7 @@ import type { VerifiedIdentity } from '../auth/verified-identity.js';
 import * as schema from '../db/schema/index.js';
 import { session } from '../db/schema/index.js';
 
-/**
- * The signed-in devices of one person. Better Auth's own list is limited to
- * sessions less than a day old because it returns every session token; this
- * one never returns a token, so it needs no such limit.
- */
+/** A person's signed-in devices; tokens are never returned. */
 @Injectable()
 export class SessionsService {
   constructor(

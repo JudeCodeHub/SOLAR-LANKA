@@ -62,10 +62,7 @@ type DockButton = {
   soon?: boolean;
 };
 
-/**
- * The floating content nav from the reference layout: a plain white pill,
- * docked to the left edge on desktop, a bar along the bottom on mobile.
- */
+/** The floating navigation: left edge on desktop, bottom bar on phones. */
 export function DashboardDock() {
   const router = useRouter();
   const pathname = usePathname();

@@ -2,11 +2,7 @@ import { StandardSchemaValidationPipe } from '@nestjs/common';
 
 import { ValidationException } from '../errors/validation.exception.js';
 
-/**
- * Validates `@Body/@Query/@Param({ schema })` arguments (Zod or any Standard
- * Schema), and reshapes failures into the same `{location, code, message}`
- * issue shape the FastAPI backend's `app/api/errors.py` produced.
- */
+/** Validates request input against its schema and reports failures as `{location, code, message}`. */
 export function createGlobalValidationPipe(): StandardSchemaValidationPipe {
   return new StandardSchemaValidationPipe({
     exceptionFactory: (issues) =>

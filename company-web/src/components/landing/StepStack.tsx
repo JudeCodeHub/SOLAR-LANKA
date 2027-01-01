@@ -3,9 +3,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 export type Step = {
-  /** The card's face. It's drawn twice, plain and filled with the light while it rises, so colour it with
-   *  var(--step-bg), var(--step-ink), var(--step-mute), var(--step-accent) and var(--step-track), each with your own
-   *  fallback; the filled copy swaps them for the light's colours. */
+  /** The card face, drawn plain and lit; colour it only with the var(--step-*) values. */
   content: ReactNode;
   /** What screen readers hear for this step. */
   label: string;
@@ -94,12 +92,7 @@ function Strip({ step, k }: { step: Step; k: number }) {
   );
 }
 
-/**
- * A process told as a deck. A giant line slides across a pinned screen and, as you scroll, the steps come up from
- * below one at a time like sheets out of a slot: curled back, filled with the light, unrolling flat as they land on
- * the deck with a spring, then draining to plain with a soft curved edge. Earlier steps stay on the pile, each
- * stepping up and shrinking a little, the deck floats and leans with your scroll, and the line keeps sliding.
- */
+/** Steps rise one at a time onto a deck as the page scrolls across a pinned screen. */
 export function StepStack({ steps, marquee = "How It Works", length = 5, aspect = 1.12, radius = 24, tint = "#0a45ff", tintInk = "#ffffff", curl = 110, bounce = 0.5, children, marqueeClassName = "", className = "" }: Props) {
   const section = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -166,8 +159,7 @@ export function StepStack({ steps, marquee = "How It Works", length = 5, aspect 
       const GAP = n > 1 ? (LAST - FIRST) / n : LAST - FIRST;
       const RISE = Math.min(0.1, GAP * 0.7);
 
-      // Springs follow the scroll, so cards overshoot a touch and settle, and keep moving for a moment after you
-      // stop. Substeps keep them steady on slow frames.
+      // Spring motion, with substeps to stay steady on slow frames.
       const k = 110;
       const c = 2 * Math.sqrt(k) * (1 - bounce * 0.55);
       const sub = Math.ceil(dt / 0.008);
@@ -196,8 +188,7 @@ export function StepStack({ steps, marquee = "How It Works", length = 5, aspect 
           return;
         }
         el.style.visibility = "visible";
-        // How many cards have landed on this one: like a pile, it stays, steps up a little and shrinks from its top
-        // edge for each, so every earlier step still shows above the newest.
+        // Each card landing on this one lifts and shrinks it, so earlier steps stay visible.
         let over = 0;
         for (let j = i + 1; j < n; j++) over += clamp(spring[j].x);
         const back = over;
@@ -230,8 +221,7 @@ export function StepStack({ steps, marquee = "How It Works", length = 5, aspect 
         band.style.transform = `translate3d(${bx.toFixed(1)}px, 0, 0)`;
       }
 
-      // The line drifts and the top card floats, so it keeps going while it's on screen; off screen, or with reduced
-      // motion, it rests (reduced motion draws one still frame).
+      // Animates only while on screen; reduced motion draws one still frame.
       if (visible && !reduced) raf = requestAnimationFrame(frame);
       else running = false;
     };
@@ -283,8 +273,7 @@ export function StepStack({ steps, marquee = "How It Works", length = 5, aspect 
             ))}
           </div>
         </div>
-        {/* Not one 3D scene: each card is drawn on its own, in order, so a newer card is always over an older one and
-            a curling card never cuts through the pile. */}
+        {/* Cards are drawn separately, so a curling card never cuts through the pile. */}
         <div data-deck className="pointer-events-none absolute top-1/2 left-1/2 h-0 w-0" style={{ perspectiveOrigin: "0 0" }} aria-hidden="true">
           {steps.map((step, i) => (
             <div key={i} data-step className="absolute top-0 left-0 will-change-transform [transform-style:preserve-3d]" style={{ visibility: "hidden", transformOrigin: "50% 0%" }}>

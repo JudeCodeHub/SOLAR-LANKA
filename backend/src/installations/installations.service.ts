@@ -622,10 +622,7 @@ export class InstallationsService {
     });
   }
 
-  /**
-   * The job stops: nothing more is booked or sent, payments stay on record and
-   * it cannot be undone.
-   */
+  /** Stops the job for good; payments stay on record. */
   async cancelJob(installationId: string, companyId: string, actorId: string) {
     await this.db.transaction(async (tx) => {
       requireActive(

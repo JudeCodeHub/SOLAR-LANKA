@@ -18,11 +18,7 @@ type Tx = NodePgDatabase<typeof schema>;
 
 export const EXPORT_EVENT = 'quotation.export_requested';
 
-/**
- * Generate a private exported PDF once per export record, however often the job is retried.
- * Ported from the FastAPI backend's `app/services/quotation_export.py`.
- * Returns true when this call produced the file; a replay finds it already there.
- */
+/** Makes each exported PDF once; returns false when it already exists. */
 export async function buildExport(
   tx: Tx,
   exportId: string,

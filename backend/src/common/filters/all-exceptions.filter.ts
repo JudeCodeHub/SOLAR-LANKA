@@ -17,11 +17,7 @@ import {
 } from '../errors/error-codes.js';
 import { ValidationException } from '../errors/validation.exception.js';
 
-/**
- * Every response, success or failure, looks like `{"error": {code, message, issues}}`.
- * Ported from the FastAPI backend's `app/api/errors.py`, which never leaks raw
- * exception details — only a fixed, public message per error code.
- */
+/** Every failure is answered as `{"error": {code, message, issues}}`, never with raw details. */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);

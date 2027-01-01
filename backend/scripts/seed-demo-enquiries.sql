@@ -1,14 +1,4 @@
--- Seeds two fictional quotation requests/deliveries addressed to the
--- real demo company "XYZ Ceylon works" (f9a44275-314b-4769-8113-c08739b6b951),
--- reusing the existing demo customer (demo_seed_customer), so the Enquiries
--- inbox has something real to render while customer-mobile (the app that
--- will create real enquiries) doesn't exist yet.
---
--- Idempotent: every id is fixed, inserts use ON CONFLICT DO NOTHING.
---
--- Run with:
---   docker exec -i solarlanka-postgres-1 psql -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-enquiries.sql
+-- Two sample quotation requests for the demo company. Development only.
 
 INSERT INTO quotation_requests (id, customer_id, requirements, status)
 VALUES (

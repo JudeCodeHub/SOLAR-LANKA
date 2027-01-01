@@ -1,14 +1,4 @@
--- Seeds a full accepted-quotation -> installation chain for the real demo
--- company "XYZ Ceylon works" (f9a44275-314b-4769-8113-c08739b6b951), so the
--- Installations page has something real to render while customer-mobile
--- (which would normally drive request -> quotation -> acceptance) doesn't
--- exist yet.
---
--- Idempotent: every id is fixed, inserts use ON CONFLICT DO NOTHING.
---
--- Run with:
---   docker exec -i solarlanka-postgres-1 psql -U solarlanka_dev -d solarlanka_dev \
---     < backend/scripts/seed-demo-installation.sql
+-- A sample accepted quotation and its installation, for the demo company. Development only.
 
 INSERT INTO quotation_requests (id, customer_id, requirements, status)
 VALUES (

@@ -64,10 +64,7 @@ export class RepairChargesService {
     });
   }
 
-  /**
-   * An amount corrects the charge; none makes the repair free. It cannot drop
-   * below what has been received.
-   */
+  /** Corrects or waives a repair charge, never below what has been received. */
   async setAmount(companyId: string, visitId: string, amount: number | null) {
     const charge = (await this.list(companyId)).find(
       (item) => item.visitId === visitId,

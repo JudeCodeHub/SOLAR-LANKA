@@ -43,11 +43,7 @@ export async function cancelledEvent(
   });
 }
 
-/**
- * A completed step closes its visits: those up to today are done, and those
- * booked for later are no longer needed. A delivery visit that also carries the
- * installation stays booked until the installation is completed.
- */
+/** A completed step closes its visits, except a delivery visit that also carries the installation. */
 export async function closeStepVisits(
   tx: Tx,
   installationId: string,

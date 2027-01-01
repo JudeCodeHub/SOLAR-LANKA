@@ -12,10 +12,7 @@ import { UsersService } from '../auth/users.service.js';
 const allowedOrigins = () =>
   (process.env.CORS_ORIGINS ?? 'http://localhost:3001').split(',');
 
-/**
- * Tells open apps that something changed. Each signed-in person has a room of
- * their own, chosen here from their verified session and never by the client.
- */
+/** Live updates. The server picks each person's room from their verified sign-in. */
 @WebSocketGateway({
   cors: {
     origin: (

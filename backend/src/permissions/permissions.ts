@@ -1,7 +1,4 @@
-/**
- * Explicit role/action policy, ported from the original FastAPI backend's
- * `app/core/permissions.py`. Unknown actions and roles have no grants.
- */
+/** Role and action rules; anything unknown is refused. */
 
 export enum Role {
   VISITOR = 'visitor',
