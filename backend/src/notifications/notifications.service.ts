@@ -5,7 +5,11 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { pageResponse } from '../common/pagination.js';
 import * as schema from '../db/schema/index.js';
-import { notificationPreferences, notifications } from '../db/schema/index.js';
+import {
+  emailDeliveries,
+  notificationPreferences,
+  notifications,
+} from '../db/schema/index.js';
 import { preferencesFor } from './notification-preferences.js';
 import type {
   NotificationQuery,
@@ -115,15 +119,31 @@ export class NotificationsService {
         userId,
         remindersEnabled: body.remindersEnabled,
         emailEnabled: body.emailEnabled,
+        mutedKinds: body.mutedKinds,
       })
       .onConflictDoUpdate({
         target: notificationPreferences.userId,
         set: {
           remindersEnabled: body.remindersEnabled,
           emailEnabled: body.emailEnabled,
+          mutedKinds: body.mutedKinds,
           updatedAt: new Date().toISOString(),
         },
       });
-    return body;
+    return preferencesFor(this.db, userId);
+  }
+
+  /** The last emails sent to this person. */
+  async sentEmails(userId: string) {
+    return this.db
+      .select({
+        id: emailDeliveries.id,
+        kind: emailDeliveries.kind,
+        createdAt: emailDeliveries.createdAt,
+      })
+      .from(emailDeliveries)
+      .where(eq(emailDeliveries.recipientId, userId))
+      .orderBy(desc(emailDeliveries.createdAt), desc(emailDeliveries.id))
+      .limit(8);
   }
 }

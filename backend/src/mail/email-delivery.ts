@@ -77,6 +77,7 @@ export async function emailOnce(
     return false;
   const preferences = await preferencesFor(tx, params.recipientId);
   if (!preferences.emailEnabled) return false;
+  if (preferences.mutedKinds.includes(params.kind)) return false;
   const address = await mailer.directory.addressFor(user.clerkSubject);
   if (address === null) return false;
 

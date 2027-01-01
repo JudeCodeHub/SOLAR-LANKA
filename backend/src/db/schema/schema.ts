@@ -1738,12 +1738,36 @@ export const emailDeliveries = pgTable(
   ],
 );
 
+/** Warranty and exclusions every new quotation of a company starts with. */
+export const companyQuotationDefaults = pgTable(
+  'company_quotation_defaults',
+  {
+    companyId: uuid('company_id').primaryKey().notNull(),
+    warrantyTerms: varchar('warranty_terms', { length: 2000 }),
+    exclusions: varchar({ length: 2000 }),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.companyId],
+      foreignColumns: [companies.id],
+      name: 'company_quotation_defaults_company_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
 export const notificationPreferences = pgTable(
   'notification_preferences',
   {
     userId: uuid('user_id').primaryKey().notNull(),
     remindersEnabled: boolean('reminders_enabled').default(true).notNull(),
     emailEnabled: boolean('email_enabled').default(true).notNull(),
+    mutedKinds: text('muted_kinds')
+      .array()
+      .default(['message.received'])
+      .notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),

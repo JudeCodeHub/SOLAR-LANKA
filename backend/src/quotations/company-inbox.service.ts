@@ -15,6 +15,7 @@ import type { PaginationParams } from '../common/pagination.js';
 import { pageResponse } from '../common/pagination.js';
 import {
   appUsers,
+  companyQuotationDefaults,
   outboxEvents,
   products,
   quotationLineItems,
@@ -176,6 +177,10 @@ export class CompanyInboxService {
         .insert(quotations)
         .values({ id: quotationId, deliveryId: delivery.id });
       const revisionId = randomUUID();
+      const [defaults] = await tx
+        .select()
+        .from(companyQuotationDefaults)
+        .where(eq(companyQuotationDefaults.companyId, companyId));
       await tx.insert(quotationRevisions).values({
         id: revisionId,
         quotationId,
@@ -183,6 +188,8 @@ export class CompanyInboxService {
         revisionNumber: 1,
         status: 'draft',
         currency: 'LKR',
+        warrantyTerms: defaults?.warrantyTerms,
+        exclusions: defaults?.exclusions,
       });
       return {
         id: quotationId,

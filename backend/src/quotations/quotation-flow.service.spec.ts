@@ -12,6 +12,7 @@ import { DatabaseModule } from '../database/database.module.js';
 import {
   appUsers,
   companies,
+  companyQuotationDefaults,
   installationMilestoneEvents,
   installationMilestones,
   installations,
@@ -249,6 +250,37 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
       .where(eq(quotationRevisions.id, revisionId));
     await setStatus(revisionId, 'sent');
   }
+
+  it('starts a new quotation with the standard warranty and exclusions', async () => {
+    await db.insert(companyQuotationDefaults).values({
+      companyId,
+      warrantyTerms: 'Ten years on panels',
+      exclusions: 'Excludes roof repairs',
+    });
+    const requestWithDefaults = randomUUID();
+    extraRequestIds.push(requestWithDefaults);
+    await db.insert(quotationRequests).values({
+      id: requestWithDefaults,
+      customerId,
+      requirements: { district: 'Kandy' },
+    });
+    const [delivery] = await db
+      .insert(requestDeliveries)
+      .values({ id: randomUUID(), requestId: requestWithDefaults, companyId })
+      .returning();
+    await inbox.createQuotationDraft(companyId, delivery!.id);
+    await expect(
+      inbox.currentDeliveryQuotation(companyId, delivery!.id),
+    ).resolves.toMatchObject({
+      terms: {
+        warrantyTerms: 'Ten years on panels',
+        exclusions: 'Excludes roof repairs',
+      },
+    });
+    await db
+      .delete(companyQuotationDefaults)
+      .where(eq(companyQuotationDefaults.companyId, companyId));
+  });
 
   it('starts a draft (revision 1)', async () => {
     const draft = await inbox.createQuotationDraft(companyId, deliveryId);

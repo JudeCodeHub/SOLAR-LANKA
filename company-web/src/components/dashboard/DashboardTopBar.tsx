@@ -1,9 +1,11 @@
 "use client";
 
-import { Bell, Building2, CircleUserRound, type LucideIcon } from "lucide-react";
+import { Bell, Building2, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+
+import { AccountMenu } from "@/components/dashboard/AccountMenu";
 
 type ToolButton = {
   id: string;
@@ -23,7 +25,6 @@ export function DashboardTopBar({
   const router = useRouter();
 
   const tools: ToolButton[] = [
-    { id: "profile", label: "Profile", icon: CircleUserRound, onClick: () => router.push("/dashboard/profile") },
     { id: "bell", label: "Notifications", icon: Bell, onClick: () => {}, soon: true },
   ];
 
@@ -50,7 +51,7 @@ export function DashboardTopBar({
           <span className="truncate text-left text-[15px] font-semibold text-gray-900">{companyName}</span>
         </button>
 
-        <nav aria-label="Account" className="flex flex-none items-center gap-1">
+        <nav aria-label="Account" className="flex flex-none items-center gap-2">
           {tools.map((tool) => {
             const Icon = tool.icon;
             return (
@@ -75,6 +76,7 @@ export function DashboardTopBar({
               </button>
             );
           })}
+          <AccountMenu />
         </nav>
       </motion.div>
     </header>

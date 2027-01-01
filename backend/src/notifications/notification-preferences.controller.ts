@@ -23,6 +23,13 @@ export class NotificationPreferencesController {
     return this.notifications.readPreferences(user.id);
   }
 
+  @Get('sent')
+  @Header('Cache-Control', 'no-store')
+  @RequireAction(Action.NOTIFICATION_READ, Scope.SELF)
+  async sent(@CurrentUser() user: AppUser) {
+    return this.notifications.sentEmails(user.id);
+  }
+
   @Put()
   @Header('Cache-Control', 'no-store')
   @RequireAction(Action.NOTIFICATION_MARK_READ, Scope.SELF)

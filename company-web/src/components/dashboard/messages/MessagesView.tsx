@@ -108,7 +108,7 @@ function Inbox({ companyId, initialPerson }: { companyId: string; initialPerson:
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm md:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]">
         <section aria-label="People" className={`min-h-0 flex-col border-gray-200 md:flex md:border-r ${selected ? "hidden" : "flex"}`}>
           <div className="flex flex-col gap-3 p-3">
-            <h1 className="px-1 text-xl font-semibold text-gray-900">Messages</h1>
+            <h1 className="px-1 text-xl font-semibold text-gray-900">Inbox</h1>
             <div className="flex rounded-full bg-gray-100 p-1" role="group" aria-label="Chats with">
               {TABS.map((tab) => (
                 <button

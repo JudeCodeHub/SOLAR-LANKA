@@ -20,6 +20,7 @@ import {
   savedEstimates,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
+import { officeEvent } from '../notifications/office-events.js';
 import type { QuotationRequestCreate } from './quotation-requests.schemas.js';
 
 type RequestDelivery = typeof requestDeliveries.$inferSelect;
@@ -286,6 +287,15 @@ export class QuotationRequestsService {
         return { body: replayed, alreadyExisted: true };
       }
       await tx.insert(requestDeliveries).values(deliveries);
+      for (const delivery of deliveries) {
+        await officeEvent(tx, {
+          type: 'request.submitted',
+          companyId: delivery.companyId,
+          aggregateId: requestId,
+          actorId: userId,
+          key: delivery.id,
+        });
+      }
       return { body: created, alreadyExisted: false };
     });
   }

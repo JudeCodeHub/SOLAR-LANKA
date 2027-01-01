@@ -30,6 +30,7 @@ import { QuotationsModule } from './quotations/quotations.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WorkflowsModule } from './workflows/workflows.module.js';
 import { QuotationExportsModule } from './quotation-exports/quotation-exports.module.js';
+import { OverviewModule } from './overview/overview.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -52,6 +53,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     InstallationsModule,
     TechniciansModule,
     SiteVisitsModule,
+    OverviewModule,
     MessagesModule,
     TroubleshootingModule,
     EducationModule,

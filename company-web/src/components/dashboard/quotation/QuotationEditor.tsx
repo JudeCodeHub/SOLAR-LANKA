@@ -8,6 +8,7 @@ import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { ApiError } from "@/lib/api/client";
 import { listProducts, type Product } from "@/lib/api/products";
 import { editQuotationDraft, sendQuotation, type CurrentQuotation, type DraftTermsInput } from "@/lib/api/quotations";
+import { readQuotationDefaults, saveQuotationDefaults, type QuotationDefaults } from "@/lib/api/settings";
 import { getAuthToken } from "@/lib/auth-client";
 
 import { ItemsEditor } from "./ItemsEditor";
@@ -53,7 +54,6 @@ export function QuotationEditor({
   onIssued: () => void;
   onClose: () => void;
 }) {
-  const termsKey = `solarlanka:standard-terms:${companyId}`;
   const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<DraftForm>(() => toForm(quotation));
   const [savedJson, setSavedJson] = useState(() => {
@@ -63,13 +63,7 @@ export function QuotationEditor({
   const lastSaved = useRef(savedJson);
   const queue = useRef(Promise.resolve(true));
   const [products, setProducts] = useState<Product[]>([]);
-  const [standard, setStandard] = useState<{ warrantyTerms: string; exclusions: string } | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(termsKey) ?? "null");
-    } catch {
-      return null;
-    }
-  });
+  const [standard, setStandard] = useState<QuotationDefaults | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [today] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
@@ -114,6 +108,13 @@ export function QuotationEditor({
     listProducts(companyId, getAuthToken(), { limit: 100 })
       .then((page) => setProducts(page.items.filter((p) => !p.isArchived)))
       .catch(() => setError("Products could not be loaded."));
+  }, [companyId]);
+
+  useEffect(() => {
+    // The button to insert the standard terms simply stays away if they cannot be read.
+    readQuotationDefaults(companyId, getAuthToken())
+      .then(setStandard)
+      .catch(() => undefined);
   }, [companyId]);
 
   useEffect(() => {
@@ -163,10 +164,13 @@ export function QuotationEditor({
     }
   }
 
-  function saveStandardTerms() {
-    const terms = { warrantyTerms: form.warrantyTerms, exclusions: form.exclusions };
-    localStorage.setItem(termsKey, JSON.stringify(terms));
-    setStandard(terms);
+  async function saveStandardTerms() {
+    try {
+      setStandard(await saveQuotationDefaults(companyId, { warrantyTerms: form.warrantyTerms, exclusions: form.exclusions }, getAuthToken()));
+      toast.success("Standard terms saved");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Standard terms could not be saved.");
+    }
   }
 
   const document_ = (
@@ -309,13 +313,13 @@ export function QuotationEditor({
                   </div>
                   <ValidityPicker value={form.validityDays} onChange={(validityDays) => set({ validityDays })} />
                   <div className="flex gap-4">
-                    {standard && (
-                      <button type="button" onClick={() => set(standard)} className={quiet}>
+                    {(standard?.warrantyTerms || standard?.exclusions) && (
+                      <button type="button" onClick={() => set({ warrantyTerms: standard.warrantyTerms ?? "", exclusions: standard.exclusions ?? "" })} className={quiet}>
                         Insert standard terms
                       </button>
                     )}
                     {(form.warrantyTerms.trim() || form.exclusions.trim()) && (
-                      <button type="button" onClick={saveStandardTerms} className={quiet}>
+                      <button type="button" onClick={() => void saveStandardTerms()} className={quiet}>
                         Save as standard terms
                       </button>
                     )}
