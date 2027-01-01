@@ -3,8 +3,6 @@ import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
 import { AdminActivityModule } from './admin-activity/admin-activity.module.js';
 import { AdminUsersModule } from './admin-users/admin-users.module.js';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
@@ -65,16 +63,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     HealthModule,
     WorkflowsModule,
     QuotationExportsModule,
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
+    // Tracing, logs and error reports. Keys come from `npx @nestjs/observe link`.
     ObserveModule.forRoot({
       appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'backend',
     }),
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}

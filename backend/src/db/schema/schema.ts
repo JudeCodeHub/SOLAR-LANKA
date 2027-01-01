@@ -1612,9 +1612,7 @@ export const articles = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
-    // A generated tsvector column backs full-text search here; neither Drizzle nor Prisma can
-    // model that type, so it's left off this schema. The column and its index still exist and
-    // work in Postgres — querying it needs a raw sql`` fragment when that feature is ported.
+    // A full-text search column exists in the database but Drizzle cannot model it.
     reviewerId: uuid('reviewer_id'),
     reviewedOn: date('reviewed_on'),
     sources: jsonb().default([]).notNull(),
