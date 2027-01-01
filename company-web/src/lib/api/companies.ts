@@ -17,7 +17,9 @@ export type CompanyCreateInput = {
   declaredCredentials?: DeclaredCredential[];
 };
 
-export type CompanyProfileUpdateInput = Partial<CompanyCreateInput>;
+type Clearable = "description" | "contactEmail" | "contactPhone" | "website" | "officeAddress";
+/** `null` clears a field; leaving it out keeps it. */
+export type CompanyProfileUpdateInput = Partial<Omit<CompanyCreateInput, Clearable>> & Partial<Record<Clearable, string | null>>;
 
 export type CompanyLogo = {
   id: string;

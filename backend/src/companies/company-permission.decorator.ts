@@ -5,11 +5,7 @@ import type { Action } from '../permissions/permissions.js';
 
 export const COMPANY_PERMISSION_KEY = 'company_permission_action';
 
-/**
- * Binds a server-selected action+scope to this route's company membership
- * check. Most routes check `Scope.COMPANY` (the default); delivery-scoped
- * routes (company inbox, quotations) check `Scope.DELIVERY_COMPANY` instead.
- */
+/** The action this route checks on the company membership; scope defaults to the company. */
 export const RequireCompanyPermission = (
   action: Action,
   scope: Scope = Scope.COMPANY,

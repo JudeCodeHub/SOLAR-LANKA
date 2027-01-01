@@ -9,10 +9,7 @@ import type { Request } from 'express';
 import type { AppUser } from '../auth/users.service.js';
 import { Action, Scope, requiredScopes } from '../permissions/permissions.js';
 
-/**
- * Ported from the FastAPI backend's `app/api/dependencies.py::require_company_reviewer`.
- * Requires `RequireLocalUserGuard` to run first (it attaches `request.user`).
- */
+/** Allows company reviewers only. Runs after `RequireLocalUserGuard`. */
 @Injectable()
 export class RequireCompanyReviewerGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {

@@ -10,6 +10,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Decimal } from '../estimator/decimal.js';
 import { DatabaseModule } from '../database/database.module.js';
 import {
+  emailDeliveries,
   appUsers,
   companies,
   companyQuotationDefaults,
@@ -33,17 +34,7 @@ import {
   type DraftTermsInput,
 } from './quotation-edit.schemas.js';
 
-/**
- * Exercises the draft -> edit -> send -> revise -> withdraw lifecycle that
- * backs the company-web "Offers" UI (QuotationSection.tsx), against the real
- * dev database. This checks the exact response shapes that frontend code
- * reads (current.quotationId, current.terms.total, revisionNumber, etc.),
- * which company-inbox.service.spec.ts does not cover.
- *
- * Service methods are called directly (not through HTTP), so inputs must
- * already be in the post-Zod-parse shape (Decimal, not raw number) that
- * DraftTermsInputSchema produces for a real request body.
- */
+/** Draft, send, revise and withdraw, against the real development database. */
 describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)', () => {
   let moduleRef: TestingModule;
   let inbox: CompanyInboxService;
@@ -157,10 +148,7 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
         await db
           .delete(quotationPayments)
           .where(inArray(quotationPayments.revisionId, revisionIds));
-        // trg_quotation_line_immutable blocks any mutation of lines whose
-        // parent revision isn't 'draft' (sent/revised/withdrawn are frozen),
-        // so sent/withdrawn revisions created by this test must be reopened
-        // before their lines can be deleted.
+        // Sent and withdrawn revisions are frozen, so reopen them before deleting their lines.
         await db
           .update(quotationRevisions)
           .set({ status: 'draft' })
@@ -184,6 +172,10 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
     await db
       .delete(notifications)
       .where(inArray(notifications.recipientId, [customerId]));
+    // A running backend may already have emailed the test customer.
+    await db
+      .delete(emailDeliveries)
+      .where(eq(emailDeliveries.recipientId, customerId));
     await db.delete(appUsers).where(eq(appUsers.id, customerId));
     await db.delete(companies).where(eq(companies.id, companyId));
     await moduleRef.close();

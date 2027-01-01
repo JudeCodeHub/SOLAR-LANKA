@@ -104,14 +104,25 @@ export class CompaniesService {
         .where(eq(companies.id, companyId));
       if (!company) throw new NotFoundException();
 
-      const changed = Object.entries(changes).some(
-        ([field, value]) =>
-          JSON.stringify((company as Record<string, unknown>)[field]) !==
-          JSON.stringify(value),
-      );
+      const differs = ([field, value]: [string, unknown]) =>
+        JSON.stringify((company as Record<string, unknown>)[field]) !==
+        JSON.stringify(value);
+      const changed = Object.entries(changes).filter(differs);
+      const approved = company.publicationStatus === 'approved';
+      // The name and credentials are what was approved. Nothing else needs a new review.
+      if (
+        approved &&
+        changed.some(([field]) =>
+          ['name', 'declaredCredentials'].includes(field),
+        )
+      ) {
+        throw new BusinessConflict(
+          'The company name and credentials cannot be changed after approval.',
+        );
+      }
+      const needsReview = !approved && changed.length > 0;
       const update: Record<string, unknown> = { ...changes };
-      if (changed) {
-        // An approval covers the reviewed profile, never later unreviewed edits.
+      if (needsReview) {
         if (company.publicationStatus !== 'draft') {
           await tx.insert(companyReviews).values({
             id: randomUUID(),
@@ -121,6 +132,8 @@ export class CompaniesService {
           });
         }
         update.publicationStatus = 'draft';
+      }
+      if (changed.length > 0) {
         await recordAudit(tx, {
           actorId,
           companyId,
