@@ -1,12 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { toNodeHandler } from 'better-auth/node';
-import { serve } from 'inngest/express';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { BETTER_AUTH } from './auth/better-auth.tokens.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { createGlobalValidationPipe } from './common/validation/global-validation-pipe.js';
-import { WorkflowsService } from './workflows/workflows.service.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -28,13 +26,6 @@ async function bootstrap() {
   app.useBodyParser('urlencoded', { extended: true });
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalPipes(createGlobalValidationPipe());
-
-  // Signed machine traffic from Inngest, not part of the public API.
-  const workflows = app.get(WorkflowsService);
-  app.use(
-    '/api/inngest',
-    serve({ client: workflows.client, functions: workflows.functions }),
-  );
 
   await app.listen(process.env.PORT ?? 3000);
 }

@@ -960,6 +960,7 @@ export const notifications = pgTable(
       .defaultNow()
       .notNull(),
     dedupeKey: varchar('dedupe_key', { length: 255 }),
+    targetApps: text('target_apps').array().default([]).notNull(),
   },
   (table) => [
     index('ix_notifications_recipient_created').using(
@@ -1768,6 +1769,7 @@ export const notificationPreferences = pgTable(
       .array()
       .default(['message.received'])
       .notNull(),
+    mutedScreenKinds: text('muted_screen_kinds').array().default([]).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),

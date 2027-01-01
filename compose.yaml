@@ -42,8 +42,23 @@ services:
       retries: 10
       start_period: 20s
 
+  # Holds the background job queue (BullMQ).
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${REDIS_DEV_PORT:-6379}:6379"
+    volumes:
+      - redis_dev_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres16_dev_data:
+  redis_dev_data:
   postgres16_test_data:
 
 networks:

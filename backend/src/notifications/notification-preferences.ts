@@ -14,6 +14,7 @@ export async function preferencesFor(
   remindersEnabled: boolean;
   emailEnabled: boolean;
   mutedKinds: string[];
+  mutedScreenKinds: string[];
 }> {
   const [row] = await tx
     .select()
@@ -24,10 +25,12 @@ export async function preferencesFor(
         remindersEnabled: row.remindersEnabled,
         emailEnabled: row.emailEnabled,
         mutedKinds: row.mutedKinds,
+        mutedScreenKinds: row.mutedScreenKinds,
       }
     : {
         remindersEnabled: true,
         emailEnabled: true,
         mutedKinds: ['message.received'],
+        mutedScreenKinds: [],
       };
 }

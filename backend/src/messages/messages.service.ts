@@ -7,7 +7,7 @@ import { BusinessConflict } from '../common/errors/business-conflict.exception.j
 import { AssetCategory } from '../common/media-policy.js';
 import type { LocalPrivateStorage } from '../common/private-storage.js';
 import * as schema from '../db/schema/index.js';
-import { officeEvent } from '../notifications/office-events.js';
+import { officeEvent } from '../workflows/publish.js';
 import {
   appUsers,
   companyMemberships,

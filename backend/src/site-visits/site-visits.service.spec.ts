@@ -4,7 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { getDrizzleToken } from '@nestjs/drizzle';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DatabaseModule } from '../database/database.module.js';
@@ -22,6 +22,7 @@ import {
   installationMilestones,
   siteVisitEvents,
   siteVisits,
+  notifications,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { Decimal } from '../estimator/decimal.js';
@@ -172,6 +173,10 @@ describe('SiteVisitsService', () => {
     await db
       .delete(companyMemberships)
       .where(eq(companyMemberships.companyId, companyId));
+    // Saved with the change that caused them, so they go first.
+    await db
+      .delete(notifications)
+      .where(inArray(notifications.recipientId, [customerId, technicianId]));
     await db.delete(appUsers).where(eq(appUsers.id, customerId));
     await db.delete(appUsers).where(eq(appUsers.id, technicianId));
     await db.delete(companies).where(eq(companies.id, companyId));

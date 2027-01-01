@@ -5,7 +5,7 @@ export type QuotationDefaults = { warrantyTerms: string | null; exclusions: stri
 
 export type EmailKind = "request.submitted" | "quotation.accepted" | "message.received" | "installation.submitted" | "site_visit.completed";
 
-export type NotificationPreferences = { remindersEnabled: boolean; emailEnabled: boolean; mutedKinds: EmailKind[] };
+export type NotificationPreferences = { remindersEnabled: boolean; emailEnabled: boolean; mutedKinds: EmailKind[]; mutedScreenKinds: EmailKind[] };
 
 export type SentEmail = { id: string; kind: string; createdAt: string };
 

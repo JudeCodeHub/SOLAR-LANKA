@@ -16,7 +16,6 @@ import { pageResponse } from '../common/pagination.js';
 import {
   appUsers,
   companyQuotationDefaults,
-  outboxEvents,
   products,
   quotationLineItems,
   quotationRevisions,
@@ -34,6 +33,7 @@ import type {
 import { calculateTotals, checkValidityWindow } from './quotation-terms.js';
 import { currentQuotationView } from './quotation-views.js';
 import { lockedActiveDelivery, scopedDelivery } from './delivery-access.js';
+import { publishEvent } from '../workflows/publish.js';
 import type {
   RequestDelivery,
   QuotationRequestRow,
@@ -497,7 +497,7 @@ export class CompanyInboxService {
           .set({ status: lapsed ? 'expired' : 'revised' })
           .where(eq(quotationRevisions.id, previous.id));
       }
-      await tx.insert(outboxEvents).values({
+      await publishEvent(tx, {
         id: randomUUID(),
         eventKey: `quotation.sent:${revision.id}`,
         eventType: 'quotation.sent',

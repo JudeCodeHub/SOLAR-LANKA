@@ -9,6 +9,7 @@ import { ConfirmProvider } from "@/components/dashboard/ConfirmDialog";
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 import { DashboardDock } from "@/components/dashboard/DashboardDock";
 import { DashboardTopBar } from "@/components/dashboard/DashboardTopBar";
+import { NotificationsProvider } from "@/components/dashboard/notifications/NotificationsContext";
 import { readCompany, readCurrentUser, type Company } from "@/lib/api/companies";
 import { getAuthToken } from "@/lib/auth-client";
 
@@ -55,13 +56,15 @@ export default function DashboardAppLayout({ children }: { children: React.React
           <i />
           <i />
         </div>
-        <DashboardTopBar companyName={company?.name ?? ""} logoUrl={company?.logo?.url ?? null} />
-        <DashboardDock />
-        <main className={`px-4 py-8 sm:px-6 md:pl-[128px] ${fitsWindow ? `lg:min-h-0 lg:flex-1 lg:pb-0 ${pathname.startsWith("/dashboard/messages") ? "lg:pt-0" : "lg:pt-6"}` : ""}`}>
-          <div className={`mx-auto max-w-[1600px] ${fitsWindow ? "lg:h-full" : ""}`}>
-            <ConfirmProvider>{children}</ConfirmProvider>
-          </div>
-        </main>
+        <NotificationsProvider>
+          <DashboardTopBar companyName={company?.name ?? ""} logoUrl={company?.logo?.url ?? null} />
+          <DashboardDock />
+          <main className={`px-4 py-8 sm:px-6 md:pl-[128px] ${fitsWindow ? `lg:min-h-0 lg:flex-1 lg:pb-0 ${pathname.startsWith("/dashboard/messages") ? "lg:pt-0" : "lg:pt-6"}` : ""}`}>
+            <div className={`mx-auto max-w-[1600px] ${fitsWindow ? "lg:h-full" : ""}`}>
+              <ConfirmProvider>{children}</ConfirmProvider>
+            </div>
+          </main>
+        </NotificationsProvider>
         <Toaster position="bottom-right" richColors />
       </div>
     </DashboardContext.Provider>
