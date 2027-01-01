@@ -25,7 +25,6 @@ import { pgError } from '../common/pg-error.js';
 import {
   installationMilestones,
   installations,
-  outboxEvents,
   quotationLineItems,
   quotationRevisions,
   quotationRequests,
@@ -38,6 +37,7 @@ import {
   acceptRevisionInTransaction,
 } from './quotation-acceptance.service.js';
 import { AcceptanceFailure } from './quotation-acceptance.js';
+import { publishEvent } from '../workflows/publish.js';
 import { revisionView } from './quotation-views.js';
 
 type Tx = NodePgDatabase<typeof schema>;
@@ -407,7 +407,7 @@ export class CustomerQuotationsService {
             status: index === 0 ? 'in_progress' : 'pending',
           })),
         );
-        await tx.insert(outboxEvents).values({
+        await publishEvent(tx, {
           id: randomUUID(),
           eventKey: `quotation.accepted:${revision.id}`,
           eventType: 'quotation.accepted',

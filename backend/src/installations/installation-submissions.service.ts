@@ -5,7 +5,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import { officeEvent } from '../notifications/office-events.js';
+import { officeEvent } from '../workflows/publish.js';
 import { BusinessConflict } from '../common/errors/business-conflict.exception.js';
 import { ValidationException } from '../common/errors/validation.exception.js';
 import { AssetCategory, Visibility } from '../common/media-policy.js';
@@ -17,7 +17,6 @@ import {
   installationMilestones,
   installationSubmissions,
   mediaAssets,
-  outboxEvents,
   quotationRevisions,
   quotations,
   requestDeliveries,
@@ -40,6 +39,7 @@ import { announceStepDone, tellTechnician } from '../messages/auto-messages.js';
 import { requireActive } from './installation-scope.js';
 import { requirePayment } from './step-payments.js';
 import { closeStepVisits } from '../site-visits/visit-events.js';
+import { publishEvent } from '../workflows/publish.js';
 import { canSendFrom } from '../site-visits/visit-steps.js';
 
 export const MAX_PHOTOS = 6;
@@ -302,14 +302,13 @@ export class InstallationSubmissionsService {
         fromStatus: step.status,
         toStatus: MilestoneStatus.COMPLETED,
       });
-      await tx
-        .insert(outboxEvents)
-        .values(
-          milestoneOutboxEvent(
-            { id: eventId, milestoneId: step.id },
-            installationId,
-          ),
-        );
+      await publishEvent(
+        tx,
+        milestoneOutboxEvent(
+          { id: eventId, milestoneId: step.id },
+          installationId,
+        ),
+      );
       await closeStepVisits(tx, installationId, step.kind, actorId);
       await startNextStep(tx, step, actorId);
       await announceStepDone(tx, step);

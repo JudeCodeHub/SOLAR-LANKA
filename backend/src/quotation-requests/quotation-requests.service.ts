@@ -20,7 +20,7 @@ import {
   savedEstimates,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
-import { officeEvent } from '../notifications/office-events.js';
+import { officeEvent } from '../workflows/publish.js';
 import type { QuotationRequestCreate } from './quotation-requests.schemas.js';
 
 type RequestDelivery = typeof requestDeliveries.$inferSelect;
@@ -291,7 +291,7 @@ export class QuotationRequestsService {
         await officeEvent(tx, {
           type: 'request.submitted',
           companyId: delivery.companyId,
-          aggregateId: requestId,
+          aggregateId: delivery.id,
           actorId: userId,
           key: delivery.id,
         });

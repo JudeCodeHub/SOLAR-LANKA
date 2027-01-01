@@ -22,6 +22,7 @@ import {
   quotationRevisions,
   quotations,
   requestDeliveries,
+  notifications,
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { CompanyInboxService } from './company-inbox.service.js';
@@ -179,6 +180,10 @@ describe('Quotation lifecycle (CompanyInboxService + CompanyQuotationsService)',
     await db
       .delete(quotationRequests)
       .where(inArray(quotationRequests.id, requestIds));
+    // Saved with the change that caused them, so they go first.
+    await db
+      .delete(notifications)
+      .where(inArray(notifications.recipientId, [customerId]));
     await db.delete(appUsers).where(eq(appUsers.id, customerId));
     await db.delete(companies).where(eq(companies.id, companyId));
     await moduleRef.close();

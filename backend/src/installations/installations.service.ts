@@ -24,7 +24,6 @@ import {
   installationSubmissions,
   installations,
   mediaAssets,
-  outboxEvents,
   quotationRequests,
   quotationRevisions,
   quotations,
@@ -54,6 +53,7 @@ import {
   scopeQuery,
 } from './installation-scope.js';
 import type { Installation, Tx } from './installation-scope.js';
+import { publishEvent } from '../workflows/publish.js';
 import type {
   MilestoneScheduleUpdate,
   MilestoneTransition,
@@ -109,14 +109,13 @@ export async function startNextStep(
     fromStatus: MilestoneStatus.PENDING,
     toStatus: MilestoneStatus.IN_PROGRESS,
   });
-  await tx
-    .insert(outboxEvents)
-    .values(
-      milestoneOutboxEvent(
-        { id: eventId, milestoneId: next.id },
-        completed.installationId,
-      ),
-    );
+  await publishEvent(
+    tx,
+    milestoneOutboxEvent(
+      { id: eventId, milestoneId: next.id },
+      completed.installationId,
+    ),
+  );
 }
 
 /** Ported from the FastAPI backend's `app/api/routes/installations.py`. */
@@ -503,14 +502,13 @@ export class InstallationsService {
         delayUntil: body.delayUntil,
         nextAction: body.nextAction,
       });
-      await tx
-        .insert(outboxEvents)
-        .values(
-          milestoneOutboxEvent(
-            { id: eventId, milestoneId: milestone.id },
-            installationId,
-          ),
-        );
+      await publishEvent(
+        tx,
+        milestoneOutboxEvent(
+          { id: eventId, milestoneId: milestone.id },
+          installationId,
+        ),
+      );
       if (body.status === MilestoneStatus.COMPLETED) {
         await closeStepVisits(tx, installationId, milestone.kind, actorId);
         await startNextStep(tx, milestone, actorId);
@@ -591,14 +589,13 @@ export class InstallationsService {
         delayUntil: body.delayUntil,
         nextAction: body.nextAction,
       });
-      await tx
-        .insert(outboxEvents)
-        .values(
-          milestoneOutboxEvent(
-            { id: eventId, milestoneId: milestone.id },
-            installationId,
-          ),
-        );
+      await publishEvent(
+        tx,
+        milestoneOutboxEvent(
+          { id: eventId, milestoneId: milestone.id },
+          installationId,
+        ),
+      );
       const [event] = await tx
         .select()
         .from(installationMilestoneEvents)

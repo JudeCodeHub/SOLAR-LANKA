@@ -10,14 +10,11 @@ import { and, eq, isNotNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { evidenceStorage } from '../common/evidence-storage.js';
-import {
-  outboxEvents,
-  quotationExports,
-  quotationRevisions,
-} from '../db/schema/index.js';
+import { quotationExports, quotationRevisions } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { ownedQuotation } from '../quotations/customer-quotations.service.js';
 import { EXPORT_EVENT } from '../workflows/quotation-export.service.js';
+import { publishEvent } from '../workflows/publish.js';
 import { pdfHeaders } from '../workflows/quotation-pdf.js';
 
 type Tx = NodePgDatabase<typeof schema>;
@@ -109,17 +106,14 @@ export class QuotationExportsService {
       if (!exportRow) throw new Error('Export was not found after insert');
 
       if (exportRow.status === 'pending') {
-        await tx
-          .insert(outboxEvents)
-          .values({
-            id: randomUUID(),
-            eventKey: `${EXPORT_EVENT}:${exportRow.id}`,
-            eventType: EXPORT_EVENT,
-            aggregateKind: 'quotation_export',
-            aggregateId: exportRow.id,
-            payload: { version: 1, exportId: exportRow.id },
-          })
-          .onConflictDoNothing({ target: outboxEvents.eventKey });
+        await publishEvent(tx, {
+          id: randomUUID(),
+          eventKey: `${EXPORT_EVENT}:${exportRow.id}`,
+          eventType: EXPORT_EVENT,
+          aggregateKind: 'quotation_export',
+          aggregateId: exportRow.id,
+          payload: { version: 1, exportId: exportRow.id },
+        });
       }
       return toView(exportRow);
     });

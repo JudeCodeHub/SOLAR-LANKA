@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getDrizzleToken } from '@nestjs/drizzle';
@@ -8,26 +9,28 @@ import { LocalPrivateStorage } from '../common/private-storage.js';
 import type * as schema from '../db/schema/index.js';
 import type { Mailer } from '../mail/email-delivery.js';
 import { createMailer } from '../mail/email-delivery.js';
-import { createInngestClient } from './inngest-client.js';
+import { LiveModule } from '../live/live.module.js';
+import { JOBS, JobsProcessor } from './jobs.js';
 import { OutboxDispatchService } from './outbox-dispatch.service.js';
-import { INNGEST_CLIENT, MAILER, PRIVATE_STORAGE } from './workflows.tokens.js';
-import { WorkflowsService } from './workflows.service.js';
+import { MAILER, PRIVATE_STORAGE } from './workflows.tokens.js';
 
 @Module({
-  imports: [ScheduleModule.forRoot()],
+  imports: [
+    ScheduleModule.forRoot(),
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        connection: {
+          url: config.get<string>('REDIS_URL') ?? 'redis://127.0.0.1:6379',
+        },
+      }),
+    }),
+    BullModule.registerQueue({ name: JOBS }),
+    LiveModule,
+  ],
   providers: [
     OutboxDispatchService,
-    WorkflowsService,
-    {
-      provide: INNGEST_CLIENT,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) =>
-        createInngestClient({
-          environment: config.get<string>('NODE_ENV') ?? 'development',
-          eventKey: config.get<string>('SOLAR_INNGEST_EVENT_KEY'),
-          signingKey: config.get<string>('SOLAR_INNGEST_SIGNING_KEY'),
-        }),
-    },
+    JobsProcessor,
     {
       provide: MAILER,
       inject: [ConfigService, getDrizzleToken()],
@@ -61,6 +64,6 @@ import { WorkflowsService } from './workflows.service.js';
       },
     },
   ],
-  exports: [INNGEST_CLIENT, MAILER, PRIVATE_STORAGE, WorkflowsService],
+  exports: [MAILER, PRIVATE_STORAGE],
 })
 export class WorkflowsModule {}

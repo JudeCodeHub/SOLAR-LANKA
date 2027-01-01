@@ -2,14 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import { and, eq } from 'drizzle-orm';
 
-import {
-  outboxEvents,
-  siteVisitEvents,
-  siteVisits,
-} from '../db/schema/index.js';
+import { siteVisitEvents, siteVisits } from '../db/schema/index.js';
 import type { Tx } from '../installations/installation-scope.js';
 import { announceVisit } from '../messages/auto-messages.js';
 import { localDay } from './site-visit-attention.js';
+import { publishEvent } from '../workflows/publish.js';
 import { servesStep } from './visit-steps.js';
 
 export async function recordVisit(
@@ -36,7 +33,7 @@ export async function cancelledEvent(
   visitId: string,
   actorId: string,
 ): Promise<void> {
-  await tx.insert(outboxEvents).values({
+  await publishEvent(tx, {
     id: randomUUID(),
     eventKey: `site_visit.cancelled:${visitId}`,
     eventType: 'site_visit.cancelled',

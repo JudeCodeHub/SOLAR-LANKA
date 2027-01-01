@@ -19,8 +19,10 @@ import {
 } from '../db/schema/index.js';
 import * as schema from '../db/schema/index.js';
 import { processWorkflowEvent } from '../workflows/workflow-notifications.service.js';
+import { LiveGateway } from '../live/live.gateway.js';
 import { NotificationsService } from './notifications.service.js';
-import { officeEvent, type OfficeEvent } from './office-events.js';
+import { officeEvent } from '../workflows/publish.js';
+import type { OfficeEvent } from './office-events.js';
 
 describe('Office emails', () => {
   let moduleRef: TestingModule;
@@ -33,6 +35,7 @@ describe('Office emails', () => {
   const people = [admin, technician];
   const keys: string[] = [];
   const sent: string[] = [];
+  const live: string[] = [];
   const mailer = {
     sender: {
       send: async (mail: { subject: string }) => {
@@ -58,7 +61,17 @@ describe('Office emails', () => {
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule],
-      providers: [NotificationsService],
+      providers: [
+        NotificationsService,
+        {
+          provide: LiveGateway,
+          useValue: {
+            emit: (userId: string, event: string) => {
+              live.push(`${userId} ${event}`);
+            },
+          },
+        },
+      ],
     }).compile();
     db = moduleRef.get(getDrizzleToken());
     preferences = moduleRef.get(NotificationsService);
@@ -97,6 +110,30 @@ describe('Office emails', () => {
     const history = await preferences.sentEmails(admin);
     expect(history.map((item) => item.kind)).toEqual(['request.submitted']);
     expect(await preferences.sentEmails(technician)).toEqual([]);
+  });
+
+  it('is in the bell as soon as it happens, before any delivery', async () => {
+    const key = randomUUID();
+    keys.push(`site_visit.completed:${key}`);
+    await officeEvent(db, {
+      type: 'site_visit.completed',
+      companyId,
+      aggregateId: randomUUID(),
+      actorId: technician,
+      key,
+    });
+    const before = await preferences.unreadCount(admin, 'company_web');
+    expect(before.count).toBeGreaterThan(0);
+    expect(await preferences.unreadCount(technician, 'company_web')).toEqual({
+      count: 0,
+    });
+
+    const { ids } = await preferences.markAllRead(admin, 'company_web');
+    expect(ids).toHaveLength(before.count);
+    expect(live).toContain(`${admin} notification.read_all`);
+    expect(await preferences.unreadCount(admin, 'company_web')).toEqual({
+      count: 0,
+    });
   });
 
   it('keeps new-message emails off until they are switched on', async () => {

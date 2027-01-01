@@ -27,7 +27,7 @@ import { imageType } from '../installations/installations.service.js';
 import { installationForScope } from '../installations/installation-scope.js';
 import type { Tx } from '../installations/installation-scope.js';
 import type { CompleteBody, NoteBody } from './site-visit-work.schemas.js';
-import { officeEvent } from '../notifications/office-events.js';
+import { officeEvent } from '../workflows/publish.js';
 
 const EVIDENCE_CATEGORY = AssetCategory.INSTALLATION_EVIDENCE;
 const MAX_EVIDENCE = 10;

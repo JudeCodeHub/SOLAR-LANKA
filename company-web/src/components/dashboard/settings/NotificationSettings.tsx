@@ -39,6 +39,9 @@ function Switch({ name, on, disabled, onClick }: { name: string; on: boolean; di
   );
 }
 
+const columns = "grid grid-cols-[minmax(0,1fr)_4rem_4.5rem] items-center gap-3 sm:grid-cols-[11rem_5rem_5rem] sm:gap-6";
+const flip = (kinds: EmailKind[], kind: EmailKind) => (kinds.includes(kind) ? kinds.filter((item) => item !== kind) : [...kinds, kind]);
+
 function RecentlySent() {
   const read = useCallback(() => readSentEmails(getAuthToken()), []);
   const { value, error, retry } = useSaved(read);
@@ -100,14 +103,19 @@ export function NotificationSettings() {
             </div>
             {GROUPS.map((group) => (
               <Group key={group.title} title={group.title}>
-                {group.kinds.map(({ kind, title }) => {
-                  const on = !value.mutedKinds.includes(kind);
-                  return (
-                    <Row key={kind} title={title} beside>
-                      <Switch name={title} on={on && value.emailEnabled} disabled={!value.emailEnabled} onClick={() => void save({ ...value, mutedKinds: on ? [...value.mutedKinds, kind] : value.mutedKinds.filter((item) => item !== kind) })} />
-                    </Row>
-                  );
-                })}
+                <div aria-hidden className={`${columns} pb-1 text-xs font-semibold text-gray-500`}>
+                  <span />
+                  <span>Email</span>
+                  <span>On screen</span>
+                </div>
+                {group.kinds.map(({ kind, title }) => (
+                  <div key={kind} className={`${columns} border-b border-[#f5ede3] py-3 last:border-b-0`}>
+                    <span className="text-sm font-medium text-gray-700">{title}</span>
+                    <Switch name={`${title} by email`} on={value.emailEnabled && !value.mutedKinds.includes(kind)} disabled={!value.emailEnabled} onClick={() => void save({ ...value, mutedKinds: flip(value.mutedKinds, kind) })} />
+                    {/* Messages are counted on Inbox, not in the bell. */}
+                    {kind === "message.received" ? <span /> : <Switch name={`${title} on screen`} on={!value.mutedScreenKinds.includes(kind)} onClick={() => void save({ ...value, mutedScreenKinds: flip(value.mutedScreenKinds, kind) })} />}
+                  </div>
+                ))}
               </Group>
             ))}
           </>

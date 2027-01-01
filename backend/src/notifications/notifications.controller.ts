@@ -1,8 +1,10 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
   Param,
+  Post,
   Put,
   Query,
   UseGuards,
@@ -14,8 +16,8 @@ import type { AppUser } from '../auth/users.service.js';
 import { ActionGuard } from '../permissions/action.guard.js';
 import { Action, Scope } from '../permissions/permissions.js';
 import { RequireAction } from '../permissions/require-action.decorator.js';
-import { NotificationQuerySchema } from './notifications.schemas.js';
-import type { NotificationQuery } from './notifications.schemas.js';
+import { AppSchema, NotificationQuerySchema } from './notifications.schemas.js';
+import type { AppInput, NotificationQuery } from './notifications.schemas.js';
 import { NotificationsService } from './notifications.service.js';
 
 /** Ported from the FastAPI backend's `app/api/routes/notifications.py` (`router`). */
@@ -32,6 +34,26 @@ export class NotificationsController {
     @Query({ schema: NotificationQuerySchema }) query: NotificationQuery,
   ) {
     return this.notifications.list(user.id, query);
+  }
+
+  @Get('unread-count')
+  @Header('Cache-Control', 'no-store')
+  @RequireAction(Action.NOTIFICATION_READ, Scope.SELF)
+  async unreadCount(
+    @CurrentUser() user: AppUser,
+    @Query({ schema: AppSchema }) query: AppInput,
+  ) {
+    return this.notifications.unreadCount(user.id, query.app);
+  }
+
+  @Post('read-all')
+  @Header('Cache-Control', 'no-store')
+  @RequireAction(Action.NOTIFICATION_MARK_READ, Scope.SELF)
+  async markAllRead(
+    @CurrentUser() user: AppUser,
+    @Body({ schema: AppSchema }) body: AppInput,
+  ) {
+    return this.notifications.markAllRead(user.id, body.app);
   }
 
   @Get(':notificationId')

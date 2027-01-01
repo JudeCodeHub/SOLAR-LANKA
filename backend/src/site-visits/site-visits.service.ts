@@ -24,7 +24,6 @@ import {
   appUsers,
   installationAssignments,
   installations,
-  outboxEvents,
   quotationRequests,
   quotationRevisions,
   quotations,
@@ -50,6 +49,7 @@ import { PURPOSE_STEP, purposeFor } from './visit-steps.js';
 import type { VisitPurpose } from './visit-steps.js';
 import { attentionFor, localDay, onLeave } from './site-visit-attention.js';
 import { companyLeave, leaveFor } from './technician-leave.js';
+import { publishEvent } from '../workflows/publish.js';
 import type {
   AvailabilityQuery,
   Book,
@@ -282,7 +282,7 @@ export class SiteVisitsService {
     technicianIds: string[],
   ): Promise<void> {
     if (!technicianIds.length) return;
-    await tx.insert(outboxEvents).values({
+    await publishEvent(tx, {
       id: randomUUID(),
       eventKey: `site_visit.removed:${randomUUID()}`,
       eventType: 'site_visit.removed',
@@ -307,17 +307,14 @@ export class SiteVisitsService {
       .toISOString()
       .replace(/[-:]/g, '')
       .replace(/\.\d+Z$/, '');
-    await tx
-      .insert(outboxEvents)
-      .values({
-        id: randomUUID(),
-        eventKey: `site_visit.confirmed:${visit.id}:${stamp}${change}`,
-        eventType: 'site_visit.confirmed',
-        aggregateKind: 'site_visit',
-        aggregateId: visit.id,
-        payload: { version: 1, visitId: visit.id },
-      })
-      .onConflictDoNothing({ target: outboxEvents.eventKey });
+    await publishEvent(tx, {
+      id: randomUUID(),
+      eventKey: `site_visit.confirmed:${visit.id}:${stamp}${change}`,
+      eventType: 'site_visit.confirmed',
+      aggregateKind: 'site_visit',
+      aggregateId: visit.id,
+      payload: { version: 1, visitId: visit.id },
+    });
   }
 
   /** Write the confirmation; the database refuses a technician double-booking, even in a race. */
