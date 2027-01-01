@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MAX_AMOUNT } from '../common/limits.js';
 import { Decimal } from '../estimator/decimal.js';
 import { MONEY_UNIT } from './quotation-terms.js';
 
@@ -29,7 +30,7 @@ export type PaymentCreate = z.infer<typeof PaymentCreateSchema>;
 
 export const RepairChargeSchema = z
   .object({
-    amount: z.number().min(1).max(1e12).multipleOf(0.01).nullable(),
+    amount: z.number().min(1).max(MAX_AMOUNT).multipleOf(0.01).nullable(),
   })
   .strict();
 export type RepairCharge = z.infer<typeof RepairChargeSchema>;

@@ -70,6 +70,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // An id or number the database cannot read is the caller's mistake.
+    const thrown = exception as { code?: string; cause?: { code?: string } };
+    const dbCode = thrown?.cause?.code ?? thrown?.code;
+    if (dbCode === '22P02') {
+      this.send(response, ErrorCode.NOT_FOUND, undefined, []);
+      return;
+    }
+    if (dbCode === '22003') {
+      this.send(response, ErrorCode.VALIDATION_ERROR, undefined, [
+        {
+          location: [],
+          code: 'invalid_value',
+          message: 'Enter a smaller number.',
+        },
+      ]);
+      return;
+    }
+
     // Do not log exception strings, SQL, request bodies, query strings, or credentials.
     this.logger.error('Unexpected request failure');
     this.send(response, ErrorCode.INTERNAL_ERROR, undefined, []);

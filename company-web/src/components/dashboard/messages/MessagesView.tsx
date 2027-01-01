@@ -102,10 +102,10 @@ function Inbox({ companyId, initialPerson }: { companyId: string; initialPerson:
   // On wide screens the top and bottom edges match the sidebar, which is centred in the window.
   return (
     <div
-      className="flex h-[calc(100dvh-11rem)] min-h-[28rem] flex-col gap-2 lg:mt-(--top) lg:h-[min(var(--dock-height,824px),calc(100dvh-81px-var(--top)))] lg:[--top:max(8px,calc((100dvh+12px-var(--dock-height,824px))/2-73px))]"
+      className="flex h-[calc(100dvh-13rem)] min-h-[22rem] flex-col md:h-[calc(100dvh-11rem)] md:min-h-[28rem] gap-2 lg:mt-(--top) lg:h-[min(var(--dock-height,824px),calc(100dvh-81px-var(--top)))] lg:[--top:max(8px,calc((100dvh+12px-var(--dock-height,824px))/2-73px))]"
       data-page-no-scrollbar
     >
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm md:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm md:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]">
         <section aria-label="People" className={`min-h-0 flex-col border-gray-200 md:flex md:border-r ${selected ? "hidden" : "flex"}`}>
           <div className="flex flex-col gap-3 p-3">
             <h1 className="px-1 text-xl font-semibold text-gray-900">Inbox</h1>

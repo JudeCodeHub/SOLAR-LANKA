@@ -9,9 +9,12 @@ import { ConfirmProvider } from "@/components/dashboard/ConfirmDialog";
 import { DashboardContext } from "@/components/dashboard/DashboardContext";
 import { DashboardDock } from "@/components/dashboard/DashboardDock";
 import { DashboardTopBar } from "@/components/dashboard/DashboardTopBar";
+import { LoadError } from "@/components/dashboard/LoadError";
+import { TechnicianNotice } from "@/components/dashboard/TechnicianNotice";
 import { NotificationsProvider } from "@/components/dashboard/notifications/NotificationsContext";
+import { ApiError } from "@/lib/api/client";
 import { readCompany, readCurrentUser, type Company } from "@/lib/api/companies";
-import { getAuthToken } from "@/lib/auth-client";
+import { getAuthToken, setAuthToken } from "@/lib/auth-client";
 
 export default function DashboardAppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -19,6 +22,9 @@ export default function DashboardAppLayout({ children }: { children: React.React
   const pathname = usePathname();
   const fitsWindow = pathname.startsWith("/dashboard/requests") || pathname.startsWith("/dashboard/messages") || pathname.startsWith("/dashboard/products/");
   const [company, setCompany] = useState<Company | null>(null);
+
+  const [problem, setProblem] = useState<"failed" | "technician" | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -29,9 +35,10 @@ export default function DashboardAppLayout({ children }: { children: React.React
         return;
       }
       const user = await readCurrentUser(token);
-      const membership = user.memberships[0];
+      const membership = user.memberships.find((item) => item.role !== "technician");
       if (!membership) {
-        router.replace("/register-company");
+        if (user.memberships.length > 0) setProblem("technician");
+        else router.replace("/register-company");
         return;
       }
       const fullCompany = await readCompany(membership.companyId, token);
@@ -42,11 +49,26 @@ export default function DashboardAppLayout({ children }: { children: React.React
       }
       setCompany(fullCompany);
     }
-    void load();
+    load().catch((error) => {
+      if (cancelled) return;
+      if (error instanceof ApiError && error.status === 401) {
+        setAuthToken(null);
+        router.replace("/sign-in");
+      } else {
+        setProblem("failed");
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, attempt]);
+
+  function retry() {
+    setProblem(null);
+    setAttempt((count) => count + 1);
+  }
+
+  if (problem === "technician") return <TechnicianNotice />;
 
   return (
     <DashboardContext.Provider value={{ company, setCompany }}>
@@ -61,7 +83,7 @@ export default function DashboardAppLayout({ children }: { children: React.React
           <DashboardDock />
           <main className={`px-4 py-8 sm:px-6 md:pl-[128px] ${fitsWindow ? `lg:min-h-0 lg:flex-1 lg:pb-0 ${pathname.startsWith("/dashboard/messages") ? "lg:pt-0" : "lg:pt-6"}` : ""}`}>
             <div className={`mx-auto max-w-[1600px] ${fitsWindow ? "lg:h-full" : ""}`}>
-              <ConfirmProvider>{children}</ConfirmProvider>
+              {problem === "failed" ? <LoadError onRetry={retry} /> : <ConfirmProvider>{children}</ConfirmProvider>}
             </div>
           </main>
         </NotificationsProvider>

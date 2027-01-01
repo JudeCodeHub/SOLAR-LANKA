@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { WebAddress } from '../common/limits.js';
 import { PaginationSchema } from '../common/pagination.js';
 
 /** Ported from the FastAPI backend's `app/api/schemas/companies.py`. */
@@ -46,7 +47,7 @@ const CredentialText = z.string().trim().min(1).max(255);
 const CompanyDescription = z.string().trim().min(1).max(2000);
 const ContactEmail = z.string().trim().email().max(255);
 const ContactPhone = z.string().trim().min(1).max(32);
-const Website = z.string().trim().url().max(255);
+const Website = WebAddress.pipe(z.string().max(255));
 const OfficeAddress = z.string().trim().min(1).max(500);
 
 export const DeclaredCredentialSchema = z

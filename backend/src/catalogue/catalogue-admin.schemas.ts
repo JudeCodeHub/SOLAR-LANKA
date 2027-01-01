@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { WebAddress } from '../common/limits.js';
 import { Decimal } from '../estimator/decimal.js';
 
 const Name = z.string().trim().min(1).max(255);
@@ -89,7 +90,9 @@ export const InverterEditSchema = z
     warrantyYears: decimalString(2, { gte: 0 }),
     warrantyDetails: z.string().trim().max(2000).nullable().optional(),
     compatibilityNotes: z.string().trim().max(4000).nullable().optional(),
-    compatibilitySourceUrl: z.string().trim().max(2000).nullable().optional(),
+    compatibilitySourceUrl: WebAddress.pipe(z.string().max(2000))
+      .nullable()
+      .optional(),
   })
   .strict()
   .superRefine((body, ctx) => {
